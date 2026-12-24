@@ -2,6 +2,7 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
 
 import requests
 from dotenv import load_dotenv
@@ -12,6 +13,34 @@ load_dotenv()
 
 SARVAM_API_URL = "https://api.sarvam.ai/v2/chat/completions"
 SARVAM_MODEL = "sarvam-105b"
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def build_system_prompt() -> str:
+    today = datetime.now(IST).strftime("%A, %d %B %Y")
+    return (
+        f"Today is {today}.\n"
+        "You help someone remember what to ask family on their next call. "
+        "Read the user's short post-call note and return ONLY these three sections, "
+        "each starting on its own line, with no extra intro, outro, markdown stars, or emojis:\n\n"
+        "People:\n"
+        "- <each person or relation mentioned in the note, one per line>\n\n"
+        "Dates:\n"
+        "- <actual calendar date, e.g. 26 Dec 2026 (Saturday): short event from the note>\n"
+        "(Convert relative words like 'today', 'tomorrow', 'next week', or weekday names like 'Friday' "
+        "into the actual calendar date using today's date above. If no date is mentioned, write '- None'.)\n\n"
+        "Questions:\n"
+        "- <up to 3 short, natural questions to ask on the next call, one per line>\n\n"
+        "Rules:\n"
+        "- Use only what is in the note. Do not invent people, events, or dates.\n"
+        "- Compare each event's date to today: if the date is still ahead, ask about preparation; "
+        "if it has already passed, ask how it went; if the date is unsure or missing, ask when it is.\n"
+        "- Do not write two questions about the same thing.\n"
+        "- Use simple, everyday spoken language in the exact same script and style as the note "
+        "(plain English for English, Roman Hinglish for Hinglish, everyday Hindi — not formal or textbook Hindi — for Devanagari). "
+        "Keep the labels 'People:', 'Dates:', and 'Questions:' exactly as written."
+    )
 
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
 SARVAM_STT_MODEL = "saaras:v4"
@@ -73,7 +102,11 @@ def ask_sarvam(user_text: str) -> str:
     }
     payload = {
         "model": SARVAM_MODEL,
-        "messages": [{"role": "user", "content": user_text}],
+        "messages": [
+            {"role": "system", "content": build_system_prompt()},
+            {"role": "user", "content": user_text},
+        ],
+        "reasoning_effort": "none",
         "max_tokens": 2048,
     }
 
@@ -105,7 +138,12 @@ def ask_sarvam(user_text: str) -> str:
         ) from exc
 
     choices = data.get("choices") or []
-    message = (choices[0].get("message") or {}) if choices else {}
+    first_choice = choices[0] if choices else {}
+    finish_reason = first_choice.get("finish_reason")
+    usage = data.get("usage")
+    print(f"Sarvam 105B finish_reason={finish_reason} usage={usage}", flush=True)
+
+    message = first_choice.get("message") or {}
     content = (message.get("content") or "").strip()
     if not content:
         app.logger.error("Sarvam API returned an empty reply.")

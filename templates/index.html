@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -196,7 +196,7 @@
         z-index: 2;
         max-width: 960px;
         margin: 0 auto;
-        padding: 112px 24px;
+        padding: 140px 24px;
       }
 
       /* Out-of-focus mechanism settle */
@@ -376,6 +376,99 @@
         gap: 10px;
       }
 
+      .mic-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 18px 0 20px;
+      }
+
+      .mic-wrap {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        display: grid;
+        place-items: center;
+      }
+
+      .mic-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid var(--lime);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .mic-wrap.is-recording .mic-ring {
+        animation: micPulse 1.8s var(--ease) infinite;
+      }
+
+      .mic-wrap.is-recording .mic-ring:nth-child(2) {
+        animation-delay: 0.9s;
+      }
+
+      @keyframes micPulse {
+        0% {
+          transform: scale(1);
+          opacity: 0.7;
+        }
+        100% {
+          transform: scale(1.65);
+          opacity: 0;
+        }
+      }
+
+      .btn-mic {
+        position: relative;
+        z-index: 1;
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        border: 2px solid var(--lime);
+        background: var(--lime);
+        color: #080808;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        padding: 0;
+        transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+      }
+
+      .btn-mic:hover:not(:disabled) {
+        opacity: 0.92;
+      }
+
+      .btn-mic:active:not(:disabled) {
+        transform: scale(0.96);
+      }
+
+      .btn-mic.is-recording {
+        background: #080808;
+        color: var(--lime);
+      }
+
+      .btn-mic:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+
+      .btn-mic:focus-visible {
+        outline: 2px solid var(--lime);
+        outline-offset: 4px;
+      }
+
+      .mic-label {
+        font-size: 0.78rem;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+
+      .mic-label.is-recording {
+        color: var(--lime);
+      }
+
       .btn-record {
         min-height: 40px;
         padding: 9px 16px;
@@ -392,16 +485,6 @@
 
       .btn-record:hover:not(:disabled) {
         border-color: var(--lime-line);
-      }
-
-      .btn-record.is-recording {
-        border-color: var(--lime);
-        color: var(--lime);
-      }
-
-      .btn-record:disabled {
-        opacity: 0.55;
-        cursor: wait;
       }
 
       .btn-record:focus-visible {
@@ -461,10 +544,112 @@
         border: 1px solid var(--lime-line);
       }
 
+      .paper-note {
+        margin: 8px 20px 22px;
+        padding: 24px 26px 22px;
+        border-radius: 16px;
+        background: #f6efe2;
+        color: #1f1c18;
+        border: 1px solid #e4d8c3;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+        white-space: normal;
+        animation: noteSlideIn 0.45s var(--ease) 1 both;
+      }
+
+      .paper-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e2d5bf;
+      }
+
+      .paper-title {
+        margin: 0;
+        font-family: "Caveat", cursive;
+        font-size: 2rem;
+        font-weight: 600;
+        line-height: 1;
+        color: #1f1c18;
+      }
+
+      .paper-delete {
+        min-height: 36px;
+        padding: 6px 14px;
+        border-radius: 10px;
+        border: 1px solid #cbbda5;
+        background: transparent;
+        color: #4f473c;
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: border-color 0.2s ease, color 0.2s ease;
+      }
+
+      .paper-delete:hover {
+        border-color: #1f1c18;
+        color: #1f1c18;
+      }
+
+      .paper-delete:focus-visible {
+        outline: 2px solid #1f1c18;
+        outline-offset: 2px;
+      }
+
+      .paper-note .rec-status {
+        margin-top: 18px;
+        padding-top: 12px;
+        border-top: 1px solid #e2d5bf;
+        color: #5e5549;
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+
+      @keyframes noteSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
       .live-output.error {
         background: var(--error-bg);
         border: 1px solid var(--error-line);
         color: var(--error-ink);
+      }
+
+      .rem-label {
+        margin: 16px 0 6px;
+        font-size: 0.72rem;
+        color: #6b6154;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .rem-label:first-child {
+        margin-top: 2px;
+      }
+
+      .rem-line {
+        margin: 3px 0;
+        font-size: 0.96rem;
+        line-height: 1.55;
+        color: #2b2620;
+      }
+
+      .rem-line.is-question {
+        margin: 10px 0;
+        font-size: 1.15rem;
+        font-weight: 500;
+        line-height: 1.52;
+        color: #181512;
       }
 
       @keyframes fadeUp {
@@ -792,12 +977,33 @@
         }
 
         section {
-          padding: 80px 16px;
+          padding: 96px 18px;
         }
 
         .hero {
-          padding-top: 116px;
-          padding-bottom: 64px;
+          padding-top: 120px;
+          padding-bottom: 72px;
+        }
+
+        .paper-note {
+          margin: 8px 14px 18px;
+          padding: 20px 18px;
+        }
+
+        .paper-title {
+          font-size: 1.85rem;
+        }
+
+        .rem-line.is-question {
+          font-size: 1.08rem;
+        }
+
+        .paper-delete {
+          min-height: 40px;
+        }
+
+        .btn-send {
+          min-height: 44px;
         }
 
         .flow-strip,
@@ -844,6 +1050,12 @@
         .plate-shell {
           transform: none !important;
           opacity: 1 !important;
+        }
+        .mic-wrap.is-recording .mic-ring {
+          animation: none;
+        }
+        .paper-note {
+          animation: none;
         }
       }
     </style>
@@ -918,10 +1130,29 @@
                 maxlength="{{ max_length }}"
                 placeholder="Example: Talked to Mom. Her knee physio starts Tuesday and Dad is visiting Jaipur next week."
               >{{ user_text }}</textarea>
+              <div class="mic-area">
+                <div class="mic-wrap" id="micWrap">
+                  <span class="mic-ring" aria-hidden="true"></span>
+                  <span class="mic-ring" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    class="btn-mic"
+                    id="recordBtn"
+                    aria-label="Start recording"
+                  >
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                      <path d="M5 10a7 7 0 0 0 14 0"></path>
+                      <line x1="12" y1="17" x2="12" y2="21"></line>
+                      <line x1="8" y1="21" x2="16" y2="21"></line>
+                    </svg>
+                  </button>
+                </div>
+                <span class="mic-label mono" id="recordLabel">Tap to record (30s max)</span>
+              </div>
               <div class="composer-bar">
                 <span class="char-hint mono" id="charCount">0 / {{ max_length }}</span>
                 <div class="actions">
-                  <button type="button" class="btn-record" id="recordBtn">Record</button>
                   <button type="submit" class="btn-send" id="sendBtn">Send</button>
                 </div>
               </div>
@@ -932,9 +1163,23 @@
               <div class="live-output error">{{ error }}</div>
             {% endif %}
 
-            {% if reply %}
-              <div class="live-output reply">{{ reply }}</div>
-            {% endif %}
+            <div
+              class="paper-note"
+              id="reminderCard"
+              data-has-server-reply="{{ 'true' if reply else 'false' }}"
+              {% if not reply %}hidden{% endif %}
+            >
+              <div class="paper-head">
+                <h2 class="paper-title">Ask next time</h2>
+                <button
+                  type="button"
+                  class="paper-delete"
+                  id="deleteReminderBtn"
+                >Delete</button>
+              </div>
+              <div id="reminderText" style="white-space: pre-wrap">{{ reply }}</div>
+              <div id="reminderNote" class="rec-status" {% if not reply or not user_text %}hidden{% endif %}>{% if reply and user_text %}From note: {{ user_text }}{% endif %}</div>
+            </div>
           </div>
         </div>
       </section>
@@ -1162,6 +1407,8 @@
 
         // 4b. Record short note (30s max) and send to /transcribe
         const recordBtn = document.getElementById("recordBtn");
+        const recordLabel = document.getElementById("recordLabel");
+        const micWrap = document.getElementById("micWrap");
         const recStatus = document.getElementById("recStatus");
         const MAX_RECORD_SECONDS = 30;
         let recorder = null;
@@ -1190,6 +1437,20 @@
           }
         }
 
+        function setRecordingVisual(active, label) {
+          if (recordBtn) {
+            recordBtn.classList.toggle("is-recording", active);
+            recordBtn.setAttribute("aria-label", active ? "Stop recording" : "Start recording");
+          }
+          if (micWrap) {
+            micWrap.classList.toggle("is-recording", active);
+          }
+          if (recordLabel) {
+            recordLabel.classList.toggle("is-recording", active);
+            recordLabel.textContent = label;
+          }
+        }
+
         function resetRecordButton() {
           if (recTimer) {
             clearInterval(recTimer);
@@ -1197,9 +1458,8 @@
           }
           if (recordBtn) {
             recordBtn.disabled = false;
-            recordBtn.textContent = "Record";
-            recordBtn.classList.remove("is-recording");
           }
+          setRecordingVisual(false, "Tap to record (30s max)");
         }
 
         function pickMimeType() {
@@ -1221,9 +1481,8 @@
           }
           if (recordBtn) {
             recordBtn.disabled = true;
-            recordBtn.textContent = "Transcribing...";
-            recordBtn.classList.remove("is-recording");
           }
+          setRecordingVisual(false, "Transcribing...");
           setRecStatus("Turning your note into text...", false);
 
           const formData = new FormData();
@@ -1315,8 +1574,7 @@
             });
 
             secondsLeft = MAX_RECORD_SECONDS;
-            recordBtn.classList.add("is-recording");
-            recordBtn.textContent = `Stop (${secondsLeft}s)`;
+            setRecordingVisual(true, `Stop (${secondsLeft}s)`);
             setRecStatus("Recording... stops automatically at 30 seconds.", false);
             recorder.start();
 
@@ -1326,8 +1584,136 @@
                 if (recorder && recorder.state === "recording") recorder.stop();
                 return;
               }
-              recordBtn.textContent = `Stop (${secondsLeft}s)`;
+              setRecordingVisual(true, `Stop (${secondsLeft}s)`);
             }, 1000);
+          });
+        }
+
+        // 4c. Save and show latest "Ask next time" reminder in localStorage
+        const STORAGE_KEY = "next_call_reminders";
+        const reminderCard = document.getElementById("reminderCard");
+        const reminderText = document.getElementById("reminderText");
+        const reminderNote = document.getElementById("reminderNote");
+        const deleteReminderBtn = document.getElementById("deleteReminderBtn");
+
+        function loadReminders() {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (_err) {
+            return [];
+          }
+        }
+
+        function saveReminders(items) {
+          try {
+            if (items.length) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            } else {
+              localStorage.removeItem(STORAGE_KEY);
+            }
+          } catch (_err) {
+            // Storage unavailable; keep showing the current reply on screen.
+          }
+        }
+
+        function renderStructuredReminder(raw) {
+          if (!reminderText) return;
+          reminderText.textContent = "";
+          const lines = (raw || "").split(/\r?\n/);
+          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
+          let currentSection = "";
+          let added = false;
+
+          lines.forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) return;
+            const match = trimmed.match(sectionRe);
+            if (match) {
+              currentSection = match[1].toLowerCase();
+              const heading = document.createElement("div");
+              heading.className = "rem-label mono";
+              heading.textContent = match[1];
+              reminderText.appendChild(heading);
+              added = true;
+
+              const inlineValue = match[2].trim();
+              if (inlineValue) {
+                const row = document.createElement("div");
+                row.className =
+                  currentSection === "questions" ? "rem-line is-question" : "rem-line";
+                row.textContent = inlineValue;
+                reminderText.appendChild(row);
+              }
+              return;
+            }
+            const row = document.createElement("div");
+            row.className =
+              currentSection === "questions" ? "rem-line is-question" : "rem-line";
+            row.textContent = trimmed.replace(/^[-•]\s*/, "");
+            reminderText.appendChild(row);
+            added = true;
+          });
+
+          if (!added && raw) {
+            reminderText.textContent = raw;
+          }
+        }
+
+        function showReminder(item) {
+          if (!reminderCard || !reminderText || !reminderNote) return;
+          if (!item || !item.reminder) {
+            reminderCard.hidden = true;
+            reminderText.textContent = "";
+            reminderNote.textContent = "";
+            reminderNote.hidden = true;
+            return;
+          }
+          renderStructuredReminder(item.reminder);
+          if (item.note) {
+            reminderNote.textContent = `From note: ${item.note}`;
+            reminderNote.hidden = false;
+          } else {
+            reminderNote.textContent = "";
+            reminderNote.hidden = true;
+          }
+          reminderCard.hidden = false;
+        }
+
+        if (reminderCard) {
+          const hasServerReply = reminderCard.dataset.hasServerReply === "true";
+          const items = loadReminders();
+
+          if (hasServerReply) {
+            const newItem = {
+              note: textarea ? textarea.value.trim() : "",
+              reminder: reminderText ? reminderText.textContent.trim() : "",
+              savedAt: new Date().toISOString(),
+            };
+            const last = items[items.length - 1];
+            if (
+              newItem.reminder &&
+              (!last || last.note !== newItem.note || last.reminder !== newItem.reminder)
+            ) {
+              items.push(newItem);
+              saveReminders(items);
+            }
+            if (newItem.reminder) {
+              showReminder(newItem);
+            }
+          } else if (items.length) {
+            showReminder(items[items.length - 1]);
+          }
+        }
+
+        if (deleteReminderBtn) {
+          deleteReminderBtn.addEventListener("click", () => {
+            const items = loadReminders();
+            if (items.length) {
+              items.pop();
+              saveReminders(items);
+            }
+            showReminder(items.length ? items[items.length - 1] : null);
           });
         }
 
