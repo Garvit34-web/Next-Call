@@ -4,376 +4,125 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Next Call</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter+Tight:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
-        --bg: #080808;
-        --bg-panel: #101010;
-        --glass: rgba(18, 18, 18, 0.72);
-        --line: rgba(255, 255, 255, 0.1);
-        --line-soft: rgba(255, 255, 255, 0.06);
-        --ink: #f3f4ef;
-        --muted: #b6bab0;
-        --lime: #c8ff2e;
-        --lime-dim: rgba(200, 255, 46, 0.14);
-        --lime-line: rgba(200, 255, 46, 0.42);
-        --error-ink: #ff9c87;
-        --error-bg: rgba(255, 112, 82, 0.1);
-        --error-line: rgba(255, 112, 82, 0.34);
-        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --navy: #0e141b;
+        --offwhite: #f3f2ed;
+        --muted-dark: #9fb0c0;
+        --lime: #c7ee7a;
+
+        --dark-card: rgba(18, 25, 34, 0.78);
+        --dark-input: rgba(11, 16, 23, 0.85);
+        --dark-border: rgba(255, 255, 255, 0.1);
+
+        --cream: #f6efe2;
+        --cream-border: #dfd2bc;
+        --cream-ink: #1f1c18;
+        --cream-muted: #5f5649;
+        --tag-bg: #ebe1cf;
+        --tag-border: #d7c9b0;
+
+        --error-bg: rgba(220, 88, 66, 0.14);
+        --error-border: rgba(220, 88, 66, 0.4);
+        --error-ink: #ffb4a6;
       }
 
       * {
         box-sizing: border-box;
       }
 
+      [hidden] {
+        display: none !important;
+      }
+
       html {
-        scroll-behavior: smooth;
+        min-height: 100%;
+        background-color: var(--navy);
       }
 
       body {
         margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        min-height: 100vh;
+        background-color: var(--navy);
+        background-image: radial-gradient(
+          ellipse 110% 58% at 50% 108%,
+          rgba(76, 47, 184, 0.52) 0%,
+          rgba(76, 47, 184, 0.18) 42%,
+          rgba(14, 20, 27, 0) 74%
+        );
+        background-attachment: fixed;
+        background-repeat: no-repeat;
+        color: var(--offwhite);
+        font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
         font-size: 16px;
-        line-height: 1.55;
-        overflow-x: clip;
+        line-height: 1.5;
         -webkit-font-smoothing: antialiased;
       }
 
-      .mono {
-        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-      }
-
-      /* Intro ring loader that folds into the header logo */
-      .intro {
-        position: fixed;
-        inset: 0;
-        z-index: 100;
-        background: var(--bg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: opacity 0.45s var(--ease), visibility 0.45s var(--ease);
-      }
-
-      .intro.is-done {
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-      }
-
-      .intro-ring-wrap {
-        position: relative;
-        width: 120px;
-        height: 120px;
-        display: grid;
-        place-items: center;
-        transition: transform 0.65s var(--ease), opacity 0.45s var(--ease);
-        transform-origin: center center;
-        will-change: transform, opacity;
-      }
-
-      .intro-ring-wrap svg {
-        width: 120px;
-        height: 120px;
-        transform: rotate(-90deg);
-      }
-
-      .intro-ring-track {
-        fill: none;
-        stroke: rgba(255, 255, 255, 0.08);
-        stroke-width: 2;
-      }
-
-      .intro-ring-progress {
-        fill: none;
-        stroke: var(--lime);
-        stroke-width: 2.5;
-        stroke-linecap: round;
-        stroke-dasharray: 326.73;
-        stroke-dashoffset: 326.73;
-      }
-
-      .intro-count {
-        position: absolute;
-        font-size: 0.9rem;
-        color: var(--lime);
-        letter-spacing: 0.08em;
-      }
-
-      /* Fixed header */
-      .topbar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 40;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 16px 28px;
-        background: rgba(8, 8, 8, 0.72);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--line-soft);
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 36px 28px 88px;
       }
 
       .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        color: var(--ink);
-        text-decoration: none;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        font-size: 0.95rem;
+        display: inline-block;
+        margin-bottom: 44px;
       }
 
-      .logo-mark {
-        position: relative;
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        border: 2px solid var(--lime);
-        display: grid;
-        place-items: center;
-        flex-shrink: 0;
-      }
-
-      .logo-mark::after {
-        content: "";
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--lime);
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: 22px;
-        font-size: 0.875rem;
-      }
-
-      .nav-links a {
-        color: var(--muted);
-        text-decoration: none;
-        transition: color 0.2s ease;
-      }
-
-      .nav-links a:hover {
-        color: var(--ink);
-      }
-
-      .nav-links .nav-cta {
-        color: #080808;
-        background: var(--lime);
-        padding: 7px 14px;
-        border-radius: 999px;
-        font-weight: 500;
-        transition: transform 0.15s ease, opacity 0.2s ease;
-      }
-
-      .nav-links .nav-cta:hover {
-        color: #080808;
-        opacity: 0.9;
-      }
-
-      /* Full-page stream of light */
-      .page-wrap {
-        position: relative;
-      }
-
-      section {
-        position: relative;
-        z-index: 2;
-        max-width: 960px;
-        margin: 0 auto;
-        padding: 140px 24px;
-      }
-
-      /* Out-of-focus mechanism settle */
-      [data-focus] {
-        opacity: 0.18;
-        filter: blur(10px);
-        transform: translateY(26px);
-        transition:
-          opacity 0.75s var(--ease),
-          filter 0.75s var(--ease),
-          transform 0.75s var(--ease);
-        will-change: opacity, filter, transform;
-      }
-
-      [data-focus].is-settled {
-        opacity: 1;
-        filter: blur(0);
-        transform: translateY(0);
-      }
-
-      .eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.75rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--lime);
-        margin-bottom: 16px;
-      }
-
-      .eyebrow-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--lime);
+      .brand-logo {
+        display: block;
+        height: 48px;
+        width: auto;
       }
 
       h1 {
-        margin: 0 0 18px;
-        font-size: clamp(2.4rem, 6vw, 4.2rem);
-        line-height: 1.04;
-        letter-spacing: -0.04em;
-        font-weight: 600;
-      }
-
-      h2 {
-        margin: 0 0 12px;
-        font-size: clamp(1.65rem, 3.6vw, 2.35rem);
-        line-height: 1.12;
-        letter-spacing: -0.03em;
-        font-weight: 600;
-      }
-
-      .lead {
-        margin: 0 auto;
-        max-width: 560px;
-        color: var(--muted);
-        font-size: 1.0625rem;
-        line-height: 1.65;
-      }
-
-      /* Hero */
-      .hero {
-        padding-top: 148px;
-        padding-bottom: 96px;
-        text-align: center;
-      }
-
-      .stage {
-        margin: 48px auto 0;
-        max-width: 680px;
-        perspective: 1200px;
-      }
-
-      .glass-window {
+        margin: 0 0 48px;
         text-align: left;
-        background: var(--glass);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        border: 1px solid var(--line);
-        border-radius: 22px;
-        box-shadow:
-          0 28px 80px rgba(0, 0, 0, 0.65),
-          inset 0 1px 0 rgba(255, 255, 255, 0.12);
-        overflow: hidden;
-        transform-style: preserve-3d;
-        transition: transform 0.25s var(--ease), border-color 0.25s ease;
-        will-change: transform;
+        font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+        font-weight: 600;
+        line-height: 1.03;
+        letter-spacing: -0.035em;
+        color: var(--offwhite);
       }
 
-      .glass-window:focus-within {
-        border-color: var(--lime-line);
-      }
-
-      /* Live flow strip inside the tilting glass window */
-      .flow-strip {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-        padding: 16px 20px 14px;
-        border-bottom: 1px solid var(--line-soft);
-      }
-
-      .flow-step {
-        position: relative;
-        padding: 10px 12px;
-        border-radius: 12px;
-        border: 1px solid var(--line-soft);
-        background: rgba(255, 255, 255, 0.02);
-        transition: border-color 0.35s var(--ease), background 0.35s var(--ease);
-      }
-
-      .flow-step.is-active {
-        border-color: var(--lime-line);
-        background: var(--lime-dim);
-      }
-
-      .flow-step .step-idx {
+      h1 .accent-line {
         display: block;
-        font-size: 0.7rem;
-        color: var(--muted);
-        margin-bottom: 2px;
-      }
-
-      .flow-step.is-active .step-idx {
+        margin-top: 4px;
+        font-family: "Instrument Serif", Georgia, serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: 1.06em;
+        letter-spacing: -0.01em;
         color: var(--lime);
       }
 
-      .flow-step strong {
-        font-size: 0.85rem;
-        font-weight: 500;
-        color: var(--ink);
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 32px;
+        align-items: start;
       }
 
-      /* Real working form inside the hero glass window */
-      .composer {
-        padding: 18px 20px 16px;
-      }
-
-      textarea {
-        width: 100%;
-        min-height: 118px;
-        border: none;
-        background: transparent;
-        color: var(--ink);
-        font: inherit;
-        font-size: 1rem;
-        line-height: 1.6;
-        resize: vertical;
-        outline: none;
-        padding: 0;
-      }
-
-      textarea::placeholder {
-        color: #9da197;
-      }
-
-      .composer-bar {
+      .card {
+        border-radius: 22px;
+        padding: 30px;
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line-soft);
-        flex-wrap: wrap;
+        flex-direction: column;
       }
 
-      .char-hint {
-        font-size: 0.76rem;
-        color: var(--muted);
-      }
-
-      .actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+      /* Left card: dark and quiet */
+      .card-note {
+        background: var(--dark-card);
+        color: var(--offwhite);
+        border: 1px solid var(--dark-border);
       }
 
       .mic-area {
@@ -381,13 +130,13 @@
         flex-direction: column;
         align-items: center;
         gap: 10px;
-        padding: 18px 0 20px;
+        padding: 6px 0 22px;
       }
 
       .mic-wrap {
         position: relative;
-        width: 76px;
-        height: 76px;
+        width: 78px;
+        height: 78px;
         display: grid;
         place-items: center;
       }
@@ -402,7 +151,7 @@
       }
 
       .mic-wrap.is-recording .mic-ring {
-        animation: micPulse 1.8s var(--ease) infinite;
+        animation: micPulse 1.8s ease-out infinite;
       }
 
       .mic-wrap.is-recording .mic-ring:nth-child(2) {
@@ -412,10 +161,10 @@
       @keyframes micPulse {
         0% {
           transform: scale(1);
-          opacity: 0.7;
+          opacity: 0.5;
         }
         100% {
-          transform: scale(1.65);
+          transform: scale(1.52);
           opacity: 0;
         }
       }
@@ -423,21 +172,21 @@
       .btn-mic {
         position: relative;
         z-index: 1;
-        width: 76px;
-        height: 76px;
+        width: 78px;
+        height: 78px;
         border-radius: 50%;
         border: 2px solid var(--lime);
         background: var(--lime);
-        color: #080808;
+        color: var(--navy);
         display: grid;
         place-items: center;
         cursor: pointer;
         padding: 0;
-        transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+        transition: opacity 0.2s ease, transform 0.15s ease, background 0.2s ease, color 0.2s ease;
       }
 
       .btn-mic:hover:not(:disabled) {
-        opacity: 0.92;
+        opacity: 0.9;
       }
 
       .btn-mic:active:not(:disabled) {
@@ -445,75 +194,85 @@
       }
 
       .btn-mic.is-recording {
-        background: #080808;
+        background: var(--navy);
         color: var(--lime);
       }
 
       .btn-mic:disabled {
-        opacity: 0.55;
+        opacity: 0.5;
         cursor: wait;
       }
 
       .btn-mic:focus-visible {
         outline: 2px solid var(--lime);
-        outline-offset: 4px;
+        outline-offset: 3px;
       }
 
       .mic-label {
-        font-size: 0.78rem;
-        color: var(--muted);
-        letter-spacing: 0.04em;
-      }
-
-      .mic-label.is-recording {
-        color: var(--lime);
-      }
-
-      .btn-record {
-        min-height: 40px;
-        padding: 9px 16px;
-        border: 1px solid var(--line);
-        border-radius: 11px;
-        background: transparent;
-        color: var(--ink);
-        font: inherit;
-        font-size: 0.9rem;
+        font-size: 0.92rem;
         font-weight: 500;
-        cursor: pointer;
-        transition: border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+        color: var(--offwhite);
       }
 
-      .btn-record:hover:not(:disabled) {
-        border-color: var(--lime-line);
+      .mic-sub {
+        font-size: 0.82rem;
+        color: var(--muted-dark);
       }
 
-      .btn-record:focus-visible {
-        outline: 2px solid var(--lime);
-        outline-offset: 2px;
+      .note-form {
+        display: flex;
+        flex-direction: column;
       }
 
-      .rec-status {
-        margin-top: 10px;
-        font-size: 0.78rem;
-        color: var(--muted);
+      textarea {
+        width: 100%;
+        min-height: 112px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        border: 1px solid var(--dark-border);
+        background: var(--dark-input);
+        color: var(--offwhite);
+        font: inherit;
+        font-size: 1rem;
+        line-height: 1.55;
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.2s ease;
       }
 
-      .rec-status.is-error {
-        color: var(--error-ink);
+      textarea::placeholder {
+        color: #7d8d9e;
+      }
+
+      textarea:focus {
+        border-color: rgba(199, 238, 122, 0.45);
+      }
+
+      .form-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .char-count {
+        font-size: 0.82rem;
+        color: var(--muted-dark);
       }
 
       .btn-send {
-        min-height: 40px;
-        padding: 9px 20px;
+        min-height: 42px;
+        padding: 9px 24px;
         border: none;
-        border-radius: 11px;
+        border-radius: 12px;
         background: var(--lime);
-        color: #080808;
+        color: var(--navy);
         font: inherit;
-        font-size: 0.9rem;
+        font-size: 0.95rem;
         font-weight: 600;
         cursor: pointer;
-        transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        transition: opacity 0.2s ease, transform 0.15s ease;
       }
 
       .btn-send:hover {
@@ -529,858 +288,330 @@
         outline-offset: 2px;
       }
 
-      .live-output {
-        margin: 0 20px 20px;
-        padding: 16px 18px;
+      .rec-status {
+        margin-top: 12px;
+        font-size: 0.86rem;
+        color: var(--muted-dark);
+      }
+
+      .rec-status.is-error,
+      .error-box {
+        color: var(--error-ink);
+      }
+
+      .error-box {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        font-size: 0.9rem;
+      }
+
+      /* Right card: cream paper note with slight tilt and tape */
+      .card-reminder {
+        position: relative;
+        margin-top: 8px;
+        background: var(--cream);
+        color: var(--cream-ink);
+        border: 1px solid var(--cream-border);
         border-radius: 14px;
-        white-space: pre-wrap;
-        line-height: 1.68;
-        font-size: 0.95rem;
-        animation: fadeUp 0.35s var(--ease);
+        padding: 36px 30px 28px;
+        box-shadow: 0 22px 52px rgba(0, 0, 0, 0.42);
+        transform: rotate(1.4deg);
       }
 
-      .live-output.reply {
-        background: rgba(200, 255, 46, 0.06);
-        border: 1px solid var(--lime-line);
+      .card-reminder::before {
+        content: "";
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        width: 96px;
+        height: 24px;
+        transform: translateX(-50%) rotate(-2.2deg);
+        background: rgba(235, 224, 198, 0.72);
+        border: 1px solid rgba(190, 174, 142, 0.45);
+        border-radius: 2px;
+        pointer-events: none;
       }
 
-      .paper-note {
-        margin: 8px 20px 22px;
-        padding: 24px 26px 22px;
-        border-radius: 16px;
-        background: #f6efe2;
-        color: #1f1c18;
-        border: 1px solid #e4d8c3;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
-        white-space: normal;
-        animation: noteSlideIn 0.45s var(--ease) 1 both;
-      }
-
-      .paper-head {
+      .reminder-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-bottom: 14px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid #e2d5bf;
+        margin-bottom: 18px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--cream-border);
       }
 
-      .paper-title {
+      .reminder-head h2 {
         margin: 0;
-        font-family: "Caveat", cursive;
-        font-size: 2rem;
+        font-size: 1.35rem;
         font-weight: 600;
-        line-height: 1;
-        color: #1f1c18;
+        letter-spacing: -0.02em;
+        color: var(--cream-ink);
       }
 
-      .paper-delete {
+      .btn-delete {
         min-height: 36px;
         padding: 6px 14px;
         border-radius: 10px;
-        border: 1px solid #cbbda5;
+        border: 1px solid #cbbfa9;
         background: transparent;
-        color: #4f473c;
+        color: var(--cream-muted);
         font: inherit;
-        font-size: 0.82rem;
+        font-size: 0.84rem;
         font-weight: 500;
         cursor: pointer;
         transition: border-color 0.2s ease, color 0.2s ease;
       }
 
-      .paper-delete:hover {
-        border-color: #1f1c18;
-        color: #1f1c18;
+      .btn-delete:hover {
+        border-color: var(--cream-ink);
+        color: var(--cream-ink);
       }
 
-      .paper-delete:focus-visible {
-        outline: 2px solid #1f1c18;
+      .btn-delete:focus-visible {
+        outline: 2px solid var(--cream-ink);
         outline-offset: 2px;
       }
 
-      .paper-note .rec-status {
-        margin-top: 18px;
-        padding-top: 12px;
-        border-top: 1px solid #e2d5bf;
-        color: #5e5549;
-        font-size: 0.82rem;
-        line-height: 1.5;
+      .empty-state {
+        display: flex;
+        align-items: center;
+        min-height: 140px;
+        color: var(--cream-muted);
+        font-size: 1.02rem;
       }
 
-      @keyframes noteSlideIn {
-        from {
-          opacity: 0;
-          transform: translateY(18px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      .live-output.error {
-        background: var(--error-bg);
-        border: 1px solid var(--error-line);
-        color: var(--error-ink);
+      .reminder-body {
+        display: flex;
+        flex-direction: column;
       }
 
       .rem-label {
-        margin: 16px 0 6px;
-        font-size: 0.72rem;
-        color: #6b6154;
+        margin: 18px 0 8px;
+        font-size: 0.74rem;
+        font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
+        color: var(--cream-muted);
       }
 
       .rem-label:first-child {
-        margin-top: 2px;
+        margin-top: 0;
       }
 
-      .rem-line {
-        margin: 3px 0;
-        font-size: 0.96rem;
-        line-height: 1.55;
-        color: #2b2620;
-      }
-
-      .rem-line.is-question {
-        margin: 10px 0;
-        font-size: 1.15rem;
-        font-weight: 500;
-        line-height: 1.52;
-        color: #181512;
-      }
-
-      @keyframes fadeUp {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      /* Mid-page plate that opens out of the logo and folds back into it */
-      .plate-section {
-        min-height: 130vh;
-        padding-top: 64px;
-        padding-bottom: 64px;
+      .rem-tags {
         display: flex;
-        align-items: flex-start;
-      }
-
-      .plate-sticky {
-        position: sticky;
-        top: 18vh;
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-      }
-
-      .plate-logo-hub {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: var(--bg);
-        border: 2px solid var(--lime);
-        display: grid;
-        place-items: center;
-        z-index: 3;
-      }
-
-      .plate-logo-hub::after {
-        content: "";
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--lime);
-      }
-
-      .plate-shell {
-        width: 100%;
-        max-width: 820px;
-        margin-top: -24px;
-        padding: 44px 28px 32px;
-        background: var(--bg-panel);
-        border: 1px solid var(--lime-line);
-        border-radius: 22px;
-        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
-        transform-origin: center top;
-        transform: scaleX(0.08) scaleY(0.15);
-        opacity: 0;
-        will-change: transform, opacity;
-      }
-
-      .plate-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-top: 26px;
-        text-align: left;
-      }
-
-      .plate-cell {
-        padding: 18px;
-        border-radius: 14px;
-        border: 1px solid var(--line-soft);
-        background: rgba(255, 255, 255, 0.02);
-      }
-
-      .plate-cell span {
-        display: block;
-        font-size: 0.72rem;
-        color: var(--lime);
-        margin-bottom: 8px;
-      }
-
-      .plate-cell h3 {
-        margin: 0 0 6px;
-        font-size: 1rem;
-        font-weight: 500;
-      }
-
-      .plate-cell p {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--muted);
-        line-height: 1.55;
-      }
-
-      /* Section header centered over the rail */
-      .section-head {
-        text-align: center;
-        margin-bottom: 40px;
-        background: var(--bg);
-        padding: 12px 0;
-      }
-
-      /* Sunday family calls example dashboard */
-      .dashboard {
-        background: var(--bg-panel);
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        overflow: hidden;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-      }
-
-      .dash-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 16px 22px;
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 0.82rem;
-        color: var(--muted);
-        gap: 12px;
         flex-wrap: wrap;
+        gap: 8px;
       }
 
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--lime-line);
-        background: var(--lime-dim);
-        color: var(--lime);
-        font-size: 0.72rem;
-      }
-
-      .dash-row {
-        display: grid;
-        grid-template-columns: 110px 1fr auto;
-        gap: 16px;
-        align-items: center;
-        padding: 18px 22px;
-        border-bottom: 1px solid var(--line-soft);
-        transition: background 0.2s ease;
-      }
-
-      .dash-row:last-child {
-        border-bottom: none;
-      }
-
-      .dash-row:hover {
-        background: rgba(255, 255, 255, 0.025);
-      }
-
-      .dash-who {
-        font-weight: 500;
-        font-size: 0.95rem;
-      }
-
-      .dash-note {
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-
-      .dash-note strong {
-        color: var(--ink);
-        font-weight: 500;
-      }
-
-      .dash-when {
-        font-size: 0.75rem;
-        color: var(--lime);
-        white-space: nowrap;
-      }
-
-      /* Interactive draggable calls meter */
-      .meter-card {
-        background: var(--bg-panel);
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: 32px;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-      }
-
-      .meter-top {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-        margin-bottom: 24px;
-      }
-
-      .meter-value {
-        font-size: clamp(2rem, 4.5vw, 2.8rem);
-        font-weight: 600;
-        letter-spacing: -0.04em;
-        color: var(--lime);
-        line-height: 1;
-      }
-
-      .meter-label {
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-
-      .slider-wrap {
-        position: relative;
-        padding: 10px 0 6px;
-      }
-
-      input[type="range"] {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 100%;
-        height: 8px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.1);
-        outline: none;
-        cursor: pointer;
-      }
-
-      input[type="range"]::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        background: var(--lime);
-        border: 3px solid #080808;
-        cursor: grab;
-        transition: transform 0.15s ease;
-      }
-
-      input[type="range"]::-webkit-slider-thumb:active {
-        cursor: grabbing;
-        transform: scale(1.1);
-      }
-
-      input[type="range"]::-moz-range-thumb {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        background: var(--lime);
-        border: 3px solid #080808;
-        cursor: grab;
-      }
-
-      .meter-stats {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-top: 28px;
-        padding-top: 24px;
-        border-top: 1px solid var(--line-soft);
-      }
-
-      .stat strong {
-        display: block;
-        font-size: 1.5rem;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-      }
-
-      .stat span {
-        font-size: 0.85rem;
-        color: var(--muted);
-      }
-
-      /* Footer CTA */
-      .closing {
-        text-align: center;
-        padding-top: 72px;
-        padding-bottom: 112px;
-      }
-
-      .closing .card-inner {
-        background: var(--bg);
-        padding: 20px;
+      .rem-tag {
         display: inline-block;
-      }
-
-      .btn-link {
-        display: inline-flex;
-        align-items: center;
-        margin-top: 24px;
-        padding: 12px 24px;
-        min-height: 44px;
+        padding: 4px 12px;
         border-radius: 999px;
-        background: var(--lime);
-        color: #080808;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 0.9375rem;
-        transition: box-shadow 0.2s ease, transform 0.15s ease;
+        background: var(--tag-bg);
+        border: 1px solid var(--tag-border);
+        color: var(--cream-ink);
+        font-size: 0.88rem;
+        font-weight: 500;
       }
 
-      .btn-link:hover {
-        opacity: 0.9;
+      .rem-date {
+        margin: 4px 0;
+        font-size: 0.96rem;
+        line-height: 1.48;
+        color: var(--cream-ink);
       }
 
-      footer {
-        position: relative;
-        z-index: 2;
-        text-align: center;
-        padding: 28px 20px 44px;
-        border-top: 1px solid var(--line-soft);
-        background: var(--bg);
-        color: var(--muted);
-        font-size: 0.82rem;
+      .rem-questions {
+        margin: 0;
+        padding-left: 22px;
+        list-style: decimal;
       }
 
-      @media (max-width: 720px) {
-        .topbar {
-          padding: 14px 16px;
+      .rem-questions li {
+        padding: 12px 0;
+        font-size: 1.08rem;
+        font-weight: 500;
+        line-height: 1.48;
+        color: var(--cream-ink);
+        border-bottom: 1px solid var(--cream-border);
+      }
+
+      .rem-questions li:first-child {
+        padding-top: 4px;
+      }
+
+      .rem-questions li:last-child {
+        border-bottom: none;
+        padding-bottom: 4px;
+      }
+
+      .from-note {
+        margin-top: 20px;
+        padding-top: 12px;
+        border-top: 1px solid var(--cream-border);
+        font-size: 0.85rem;
+        color: var(--cream-muted);
+        line-height: 1.5;
+      }
+
+      @media (max-width: 820px) {
+        main {
+          padding: 28px 18px 56px;
         }
 
-        .nav-links a:not(.nav-cta) {
-          display: none;
+        .brand {
+          margin-bottom: 32px;
         }
 
-        section {
-          padding: 96px 18px;
+        .brand-logo {
+          height: 40px;
         }
 
-        .hero {
-          padding-top: 120px;
-          padding-bottom: 72px;
+        h1 {
+          margin-bottom: 32px;
         }
 
-        .paper-note {
-          margin: 8px 14px 18px;
-          padding: 20px 18px;
+        .cards {
+          grid-template-columns: 1fr;
+          gap: 28px;
         }
 
-        .paper-title {
-          font-size: 1.85rem;
+        .card {
+          padding: 24px 20px;
         }
 
-        .rem-line.is-question {
-          font-size: 1.08rem;
+        .card-reminder {
+          margin-top: 4px;
+          padding: 32px 20px 22px;
+          transform: none;
         }
 
-        .paper-delete {
+        textarea {
+          min-height: 104px;
+        }
+
+        .rem-questions li {
+          font-size: 1.02rem;
+        }
+
+        .btn-delete {
           min-height: 40px;
-        }
-
-        .btn-send {
-          min-height: 44px;
-        }
-
-        .flow-strip,
-        .plate-grid,
-        .meter-stats {
-          grid-template-columns: 1fr;
-        }
-
-        .dash-row {
-          grid-template-columns: 1fr;
-          gap: 6px;
-        }
-
-        .plate-section {
-          min-height: 110vh;
-        }
-
-        .plate-sticky {
-          top: 12vh;
-        }
-
-        .plate-shell {
-          padding: 36px 18px 22px;
-        }
-
-        .meter-card {
-          padding: 22px 18px;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .intro {
-          display: none;
-        }
-        [data-focus] {
-          opacity: 1;
-          filter: none;
-          transform: none;
-          transition: none;
-        }
-        .glass-window {
-          transform: none !important;
-        }
-        .plate-shell {
-          transform: none !important;
-          opacity: 1 !important;
-        }
         .mic-wrap.is-recording .mic-ring {
-          animation: none;
-        }
-        .paper-note {
           animation: none;
         }
       }
     </style>
   </head>
   <body>
-    <div
-      class="intro"
-      id="intro"
-      {% if reply or error %}hidden{% endif %}
-      aria-hidden="true"
-    >
-      <div class="intro-ring-wrap" id="introRingWrap">
-        <svg viewBox="0 0 120 120">
-          <circle class="intro-ring-track" cx="60" cy="60" r="52"></circle>
-          <circle
-            class="intro-ring-progress"
-            id="introProgress"
-            cx="60"
-            cy="60"
-            r="52"
-          ></circle>
-        </svg>
-        <span class="intro-count mono" id="introCount">00</span>
-      </div>
-    </div>
-
-    <header class="topbar">
-      <a href="#top" class="brand">
-        <span class="logo-mark" id="headerLogo"></span>
-        <span>Next Call</span>
+    <main>
+      <a href="/" class="brand" aria-label="Next Call">
+        <img
+          class="brand-logo"
+          src="{{ url_for('static', filename='logo.png') }}"
+          alt="Next Call"
+        />
       </a>
-      <nav class="nav-links">
-        <a href="#how">How it works</a>
-        <a href="#try" class="nav-cta">Try it</a>
-      </nav>
-    </header>
 
-    <div class="page-wrap" id="top">
-      <section class="hero">
-        <div data-focus>
-          <span class="eyebrow mono">
-            <span class="eyebrow-dot"></span>
-            Powered by Sarvam 105B
-          </span>
-          <h1>Remember what to<br />ask next time.</h1>
-          <p class="lead">
-            Write a short note after calling family. Soon, Next Call will remind you what to ask next time.
-          </p>
-        </div>
+      <h1>
+        Remember what to
+        <span class="accent-line">ask next time.</span>
+      </h1>
 
-        <div class="stage" id="try" data-focus>
-          <div class="glass-window" id="glassWindow">
-            <div class="flow-strip" id="flowStrip">
-              <div class="flow-step">
-                <span class="step-idx mono">01</span>
-                <strong>Post-call note</strong>
-              </div>
-              <div class="flow-step is-active">
-                <span class="step-idx mono">02</span>
-                <strong>Sarvam 105B</strong>
-              </div>
-              <div class="flow-step">
-                <span class="step-idx mono">03 &middot; coming next</span>
-                <strong>Next-call reminder</strong>
-              </div>
+      <div class="cards">
+        <section class="card card-note" aria-label="Write or record a note">
+          <div class="mic-area">
+            <div class="mic-wrap" id="micWrap">
+              <span class="mic-ring" aria-hidden="true"></span>
+              <span class="mic-ring" aria-hidden="true"></span>
+              <button
+                type="button"
+                class="btn-mic"
+                id="recordBtn"
+                aria-label="Start recording"
+              >
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                  <path d="M5 10a7 7 0 0 0 14 0"></path>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                </svg>
+              </button>
+            </div>
+            <span class="mic-label" id="recordLabel">Tap to record</span>
+            <span class="mic-sub">Up to 30 seconds in Hindi or Hinglish</span>
+          </div>
+
+          <form method="POST" action="/" class="note-form" id="noteForm">
+            <textarea
+              id="userText"
+              name="user_text"
+              maxlength="{{ max_length }}"
+              placeholder="Write a short note after calling family..."
+            >{{ user_text }}</textarea>
+
+            <div class="form-footer">
+              <span class="char-count" id="charCount">0 / {{ max_length }}</span>
+              <button type="submit" class="btn-send" id="sendBtn">Send</button>
             </div>
 
-            <form method="POST" action="/#try" class="composer" id="noteForm">
-              <textarea
-                id="userText"
-                name="user_text"
-                maxlength="{{ max_length }}"
-                placeholder="Example: Talked to Mom. Her knee physio starts Tuesday and Dad is visiting Jaipur next week."
-              >{{ user_text }}</textarea>
-              <div class="mic-area">
-                <div class="mic-wrap" id="micWrap">
-                  <span class="mic-ring" aria-hidden="true"></span>
-                  <span class="mic-ring" aria-hidden="true"></span>
-                  <button
-                    type="button"
-                    class="btn-mic"
-                    id="recordBtn"
-                    aria-label="Start recording"
-                  >
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-                      <path d="M5 10a7 7 0 0 0 14 0"></path>
-                      <line x1="12" y1="17" x2="12" y2="21"></line>
-                      <line x1="8" y1="21" x2="16" y2="21"></line>
-                    </svg>
-                  </button>
-                </div>
-                <span class="mic-label mono" id="recordLabel">Tap to record (30s max)</span>
-              </div>
-              <div class="composer-bar">
-                <span class="char-hint mono" id="charCount">0 / {{ max_length }}</span>
-                <div class="actions">
-                  <button type="submit" class="btn-send" id="sendBtn">Send</button>
-                </div>
-              </div>
-              <div class="rec-status mono" id="recStatus" hidden></div>
-            </form>
+            <div class="rec-status" id="recStatus" hidden></div>
+          </form>
 
-            {% if error %}
-              <div class="live-output error">{{ error }}</div>
-            {% endif %}
+          {% if error %}
+            <div class="error-box">{{ error }}</div>
+          {% endif %}
+        </section>
 
-            <div
-              class="paper-note"
-              id="reminderCard"
-              data-has-server-reply="{{ 'true' if reply else 'false' }}"
+        <section
+          class="card card-reminder"
+          id="reminderCard"
+          data-has-server-reply="{{ 'true' if reply else 'false' }}"
+          aria-label="Ask next time reminder"
+        >
+          <div class="reminder-head">
+            <h2>Ask next time</h2>
+            <button
+              type="button"
+              class="btn-delete"
+              id="deleteReminderBtn"
               {% if not reply %}hidden{% endif %}
-            >
-              <div class="paper-head">
-                <h2 class="paper-title">Ask next time</h2>
-                <button
-                  type="button"
-                  class="paper-delete"
-                  id="deleteReminderBtn"
-                >Delete</button>
-              </div>
-              <div id="reminderText" style="white-space: pre-wrap">{{ reply }}</div>
-              <div id="reminderNote" class="rec-status" {% if not reply or not user_text %}hidden{% endif %}>{% if reply and user_text %}From note: {{ user_text }}{% endif %}</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="plate-section" id="how">
-        <div class="plate-sticky">
-          <div class="plate-logo-hub" id="plateHub" aria-hidden="true"></div>
-          <div class="plate-shell" id="plateShell">
-            <span class="eyebrow mono">
-              <span class="eyebrow-dot"></span>
-              One quiet loop
-            </span>
-            <h2>From a quick note to a thoughtful call.</h2>
-            <p class="lead">
-              This plate opens from the logo as you scroll in and folds back as you leave.
-            </p>
-            <div class="plate-grid">
-              <div class="plate-cell">
-                <span class="mono">01 / NOTE</span>
-                <h3>Write it while it is fresh</h3>
-                <p>Jot two lines about how the call went before the small details fade.</p>
-              </div>
-              <div class="plate-cell">
-                <span class="mono">02 / PICK OUT</span>
-                <h3>Catch what matters</h3>
-                <p>Sarvam 105B pulls out dates, checkups, trips, and things left unfinished.</p>
-              </div>
-              <div class="plate-cell">
-                <span class="mono">03 / ASK</span>
-                <h3>Open your next call well</h3>
-                <p>Pick up the phone knowing the exact question that shows you listened.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="week">
-        <div class="section-head" data-focus>
-          <span class="eyebrow mono">
-            <span class="eyebrow-dot"></span>
-            Sunday preview
-          </span>
-          <h2>Your week of family calls.</h2>
-          <p class="lead">
-            Example of how your saved follow-ups will look in later steps.
-          </p>
-        </div>
-
-        <div class="dashboard" data-focus>
-          <div class="dash-top mono">
-            <span>sunday / follow-up queue</span>
-            <span class="badge">Example preview</span>
-          </div>
-          <div class="dash-row">
-            <div class="dash-who">Mom</div>
-            <div class="dash-note">Ask how her <strong>Tuesday knee physio</strong> went.</div>
-            <div class="dash-when mono">Next Sunday</div>
-          </div>
-          <div class="dash-row">
-            <div class="dash-who">Dad</div>
-            <div class="dash-note">Check if the <strong>Jaipur train tickets</strong> are booked.</div>
-            <div class="dash-when mono">This week</div>
-          </div>
-          <div class="dash-row">
-            <div class="dash-who">Didi</div>
-            <div class="dash-note">Hear how <strong>Rohan's science fair</strong> turned out.</div>
-            <div class="dash-when mono">Next weekend</div>
-          </div>
-          <div class="dash-row">
-            <div class="dash-who">Dadi</div>
-            <div class="dash-note">Ask if the <strong>new reading glasses</strong> feel comfortable.</div>
-            <div class="dash-when mono">Any evening</div>
-          </div>
-        </div>
-      </section>
-
-      <section id="meter">
-        <div class="section-head" data-focus>
-          <span class="eyebrow mono">
-            <span class="eyebrow-dot"></span>
-            Call meter
-          </span>
-          <h2>How much stays remembered.</h2>
-          <p class="lead">
-            Drag the meter to match how many family calls you make each week.
-          </p>
-        </div>
-
-        <div class="meter-card" data-focus>
-          <div class="meter-top">
-            <div>
-              <div class="meter-value mono" id="callsValue">4 calls</div>
-              <div class="meter-label">per week</div>
-            </div>
-            <span class="badge mono">~20 sec per note</span>
+            >Delete</button>
           </div>
 
-          <div class="slider-wrap">
-            <input
-              type="range"
-              id="callsSlider"
-              min="1"
-              max="20"
-              value="4"
-              aria-label="Calls per week"
-            />
+          <div
+            class="empty-state"
+            id="reminderEmpty"
+            {% if reply %}hidden{% endif %}
+          >Your next-call reminder will appear here.</div>
+
+          <div
+            class="reminder-body"
+            id="reminderContent"
+            {% if not reply %}hidden{% endif %}
+          >
+            <div id="reminderText" style="white-space: pre-wrap">{{ reply }}</div>
+            <div
+              class="from-note"
+              id="reminderNote"
+              {% if not reply or not user_text %}hidden{% endif %}
+            >{% if reply and user_text %}From note: {{ user_text }}{% endif %}</div>
           </div>
-
-          <div class="meter-stats">
-            <div class="stat">
-              <strong class="mono" id="statNotes">17</strong>
-              <span>notes saved / month</span>
-            </div>
-            <div class="stat">
-              <strong class="mono" id="statQuestions">34</strong>
-              <span>follow-up questions kept</span>
-            </div>
-            <div class="stat">
-              <strong class="mono" id="statMinutes">6 min</strong>
-              <span>total time spent / month</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="closing" data-focus>
-        <div class="card-inner">
-          <h2>Ready to test step 1?</h2>
-          <p class="lead">
-            Send a short note to Sarvam 105B right now — no sign-up, key stays on the server.
-          </p>
-          <a href="#try" class="btn-link">Write a note</a>
-        </div>
-      </section>
-    </div>
-
-    <footer>Next Call &middot; Hackathon build &middot; Server-side Sarvam 105B</footer>
+        </section>
+      </div>
+    </main>
 
     <script>
       (function () {
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const intro = document.getElementById("intro");
-        const introRingWrap = document.getElementById("introRingWrap");
-        const introProgress = document.getElementById("introProgress");
-        const introCount = document.getElementById("introCount");
-        const headerLogo = document.getElementById("headerLogo");
-        const circumference = 2 * Math.PI * 52;
-
-        // 1. Opening lime ring that counts in and folds into the header logo
-        if (intro && !intro.hidden && !reduced) {
-          const duration = 900;
-          const start = performance.now();
-
-          function tickIntro(now) {
-            const t = Math.min((now - start) / duration, 1);
-            const eased = 1 - Math.pow(1 - t, 3);
-            introProgress.style.strokeDashoffset = String(circumference * (1 - eased));
-            introCount.textContent = String(Math.round(eased * 100)).padStart(2, "0");
-
-            if (t < 1) {
-              requestAnimationFrame(tickIntro);
-            } else {
-              const target = headerLogo.getBoundingClientRect();
-              const origin = introRingWrap.getBoundingClientRect();
-              const dx = target.left + target.width / 2 - (origin.left + origin.width / 2);
-              const dy = target.top + target.height / 2 - (origin.top + origin.height / 2);
-              const scale = target.width / origin.width;
-              introRingWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
-              introRingWrap.style.opacity = "0";
-              intro.classList.add("is-done");
-              setTimeout(() => {
-                intro.hidden = true;
-              }, 550);
-            }
-          }
-          requestAnimationFrame(tickIntro);
-        } else if (intro) {
-          intro.hidden = true;
-        }
-
-        // 2. Highlight step 02 in the hero glass window
-        const steps = Array.from(document.querySelectorAll("#flowStrip .flow-step"));
-        steps.forEach((s, i) => s.classList.toggle("is-active", i === 1));
-
-        // 3. Subtle tilting glass window in hero (desktop pointer only)
-        const stage = document.querySelector(".stage");
-        const glass = document.getElementById("glassWindow");
-        if (stage && glass && !reduced && window.matchMedia("(pointer: fine)").matches) {
-          stage.addEventListener("mousemove", (e) => {
-            const r = glass.getBoundingClientRect();
-            const px = (e.clientX - r.left) / r.width - 0.5;
-            const py = (e.clientY - r.top) / r.height - 0.5;
-            glass.style.transform = `rotateX(${(-py * 5).toFixed(2)}deg) rotateY(${(px * 6).toFixed(2)}deg)`;
-          });
-          stage.addEventListener("mouseleave", () => {
-            glass.style.transform = "rotateX(0deg) rotateY(0deg)";
-          });
-        }
-
-        // 4. Character counter + busy state on real form submit
         const textarea = document.getElementById("userText");
         const charCount = document.getElementById("charCount");
         const sendBtn = document.getElementById("sendBtn");
@@ -1400,12 +631,11 @@
           noteForm.addEventListener("submit", () => {
             if (textarea && textarea.value.trim()) {
               sendBtn.textContent = "Sending...";
-              steps.forEach((s, i) => s.classList.toggle("is-active", i === 1));
             }
           });
         }
 
-        // 4b. Record short note (30s max) and send to /transcribe
+        // Record short note (30s max) and send to /transcribe
         const recordBtn = document.getElementById("recordBtn");
         const recordLabel = document.getElementById("recordLabel");
         const micWrap = document.getElementById("micWrap");
@@ -1446,7 +676,6 @@
             micWrap.classList.toggle("is-recording", active);
           }
           if (recordLabel) {
-            recordLabel.classList.toggle("is-recording", active);
             recordLabel.textContent = label;
           }
         }
@@ -1459,7 +688,7 @@
           if (recordBtn) {
             recordBtn.disabled = false;
           }
-          setRecordingVisual(false, "Tap to record (30s max)");
+          setRecordingVisual(false, "Tap to record");
         }
 
         function pickMimeType() {
@@ -1589,9 +818,11 @@
           });
         }
 
-        // 4c. Save and show latest "Ask next time" reminder in localStorage
+        // Save and show latest "Ask next time" reminder in localStorage
         const STORAGE_KEY = "next_call_reminders";
         const reminderCard = document.getElementById("reminderCard");
+        const reminderEmpty = document.getElementById("reminderEmpty");
+        const reminderContent = document.getElementById("reminderContent");
         const reminderText = document.getElementById("reminderText");
         const reminderNote = document.getElementById("reminderNote");
         const deleteReminderBtn = document.getElementById("deleteReminderBtn");
@@ -1617,53 +848,115 @@
           }
         }
 
+        function isEmptyDate(value) {
+          return /^(none|no dates?|n\/a|nil|—|-)\b/i.test(value.trim());
+        }
+
         function renderStructuredReminder(raw) {
           if (!reminderText) return;
+          reminderText.style.whiteSpace = "normal";
           reminderText.textContent = "";
-          const lines = (raw || "").split(/\r?\n/);
-          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
-          let currentSection = "";
-          let added = false;
 
-          lines.forEach((line) => {
+          const people = [];
+          const dates = [];
+          const questions = [];
+          const other = [];
+          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
+          let section = "";
+
+          (raw || "").split(/\r?\n/).forEach((line) => {
             const trimmed = line.trim();
             if (!trimmed) return;
             const match = trimmed.match(sectionRe);
             if (match) {
-              currentSection = match[1].toLowerCase();
-              const heading = document.createElement("div");
-              heading.className = "rem-label mono";
-              heading.textContent = match[1];
-              reminderText.appendChild(heading);
-              added = true;
-
-              const inlineValue = match[2].trim();
-              if (inlineValue) {
-                const row = document.createElement("div");
-                row.className =
-                  currentSection === "questions" ? "rem-line is-question" : "rem-line";
-                row.textContent = inlineValue;
-                reminderText.appendChild(row);
-              }
+              section = match[1].toLowerCase();
+              const rest = match[2].trim();
+              if (!rest) return;
+              if (section === "people") people.push(rest);
+              else if (section === "dates" && !isEmptyDate(rest)) dates.push(rest);
+              else if (section === "questions") questions.push(rest);
               return;
             }
-            const row = document.createElement("div");
-            row.className =
-              currentSection === "questions" ? "rem-line is-question" : "rem-line";
-            row.textContent = trimmed.replace(/^[-•]\s*/, "");
-            reminderText.appendChild(row);
-            added = true;
+            const clean = trimmed.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
+            if (!clean) return;
+            if (section === "people") people.push(clean);
+            else if (section === "dates") {
+              if (!isEmptyDate(clean)) dates.push(clean);
+            } else if (section === "questions") questions.push(clean);
+            else other.push(clean);
           });
 
-          if (!added && raw) {
-            reminderText.textContent = raw;
+          if (people.length) {
+            const label = document.createElement("div");
+            label.className = "rem-label";
+            label.textContent = "People";
+            reminderText.appendChild(label);
+
+            const tags = document.createElement("div");
+            tags.className = "rem-tags";
+            people.forEach((p) => {
+              p.split(",").forEach((name) => {
+                const n = name.trim();
+                if (!n || isEmptyDate(n)) return;
+                const tag = document.createElement("span");
+                tag.className = "rem-tag";
+                tag.textContent = n;
+                tags.appendChild(tag);
+              });
+            });
+            reminderText.appendChild(tags);
+          }
+
+          if (dates.length) {
+            const label = document.createElement("div");
+            label.className = "rem-label";
+            label.textContent = "Dates";
+            reminderText.appendChild(label);
+
+            dates.forEach((d) => {
+              const row = document.createElement("div");
+              row.className = "rem-date";
+              row.textContent = d;
+              reminderText.appendChild(row);
+            });
+          }
+
+          if (questions.length) {
+            const label = document.createElement("div");
+            label.className = "rem-label";
+            label.textContent = "Questions";
+            reminderText.appendChild(label);
+
+            const list = document.createElement("ol");
+            list.className = "rem-questions";
+            questions.forEach((q) => {
+              const li = document.createElement("li");
+              li.textContent = q;
+              list.appendChild(li);
+            });
+            reminderText.appendChild(list);
+          }
+
+          if (!people.length && !dates.length && !questions.length) {
+            const fallback = other.length ? other : [raw || ""];
+            fallback.forEach((line) => {
+              if (!line) return;
+              const row = document.createElement("div");
+              row.className = "rem-date";
+              row.textContent = line;
+              reminderText.appendChild(row);
+            });
           }
         }
 
         function showReminder(item) {
-          if (!reminderCard || !reminderText || !reminderNote) return;
+          if (!reminderContent || !reminderEmpty || !reminderText || !reminderNote) {
+            return;
+          }
           if (!item || !item.reminder) {
-            reminderCard.hidden = true;
+            reminderContent.hidden = true;
+            reminderEmpty.hidden = false;
+            if (deleteReminderBtn) deleteReminderBtn.hidden = true;
             reminderText.textContent = "";
             reminderNote.textContent = "";
             reminderNote.hidden = true;
@@ -1677,7 +970,9 @@
             reminderNote.textContent = "";
             reminderNote.hidden = true;
           }
-          reminderCard.hidden = false;
+          reminderEmpty.hidden = true;
+          reminderContent.hidden = false;
+          if (deleteReminderBtn) deleteReminderBtn.hidden = false;
         }
 
         if (reminderCard) {
@@ -1715,95 +1010,6 @@
             }
             showReminder(items.length ? items[items.length - 1] : null);
           });
-        }
-
-        // 5. Out-of-focus settle observer
-        const focusEls = Array.from(document.querySelectorAll("[data-focus]"));
-        if (reduced || !("IntersectionObserver" in window)) {
-          focusEls.forEach((el) => el.classList.add("is-settled"));
-        } else {
-          const observer = new IntersectionObserver(
-            (entries) => {
-              entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                  entry.target.classList.add("is-settled");
-                  observer.unobserve(entry.target);
-                }
-              });
-            },
-            { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
-          );
-          focusEls.forEach((el) => observer.observe(el));
-        }
-
-        // 6. Scroll-driven mid-page logo plate open/fold
-        const plateSection = document.getElementById("how");
-        const plateShell = document.getElementById("plateShell");
-        let scrollQueued = false;
-
-        function updateScroll() {
-          scrollQueued = false;
-          if (reduced) return;
-
-          if (plateSection && plateShell) {
-            const rect = plateSection.getBoundingClientRect();
-            const span = Math.max(plateSection.offsetHeight - window.innerHeight * 0.35, 1);
-            const p = Math.min(Math.max((-rect.top + window.innerHeight * 0.45) / span, 0), 1);
-            // Opens cleanly from 0 -> 0.45, holds until 0.65, folds back 0.65 -> 1.0
-            let open = 0;
-            if (p < 0.42) {
-              open = p / 0.42;
-            } else if (p <= 0.68) {
-              open = 1;
-            } else {
-              open = Math.max(1 - (p - 0.68) / 0.32, 0);
-            }
-            const eased = 1 - Math.pow(1 - open, 3);
-            const sx = 0.08 + 0.92 * eased;
-            const sy = 0.14 + 0.86 * eased;
-            plateShell.style.transform = `scaleX(${sx.toFixed(3)}) scaleY(${sy.toFixed(3)})`;
-            plateShell.style.opacity = String(Math.min(eased * 1.15, 1).toFixed(3));
-          }
-        }
-
-        window.addEventListener(
-          "scroll",
-          () => {
-            if (!scrollQueued) {
-              scrollQueued = true;
-              requestAnimationFrame(updateScroll);
-            }
-          },
-          { passive: true }
-        );
-        window.addEventListener("resize", updateScroll, { passive: true });
-        updateScroll();
-
-        // 7. Interactive draggable call meter
-        const slider = document.getElementById("callsSlider");
-        const callsValue = document.getElementById("callsValue");
-        const statNotes = document.getElementById("statNotes");
-        const statQuestions = document.getElementById("statQuestions");
-        const statMinutes = document.getElementById("statMinutes");
-
-        function updateMeter() {
-          if (!slider) return;
-          const n = Number(slider.value);
-          const pct = ((n - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
-          slider.style.background = `linear-gradient(to right, #c8ff2e ${pct}%, rgba(255,255,255,0.1) ${pct}%)`;
-
-          const monthly = Math.round(n * 4.3);
-          const questions = monthly * 2;
-          const minutes = Math.max(1, Math.round((monthly * 20) / 60));
-
-          callsValue.textContent = `${n} ${n === 1 ? "call" : "calls"}`;
-          statNotes.textContent = String(monthly);
-          statQuestions.textContent = String(questions);
-          statMinutes.textContent = `${minutes} min`;
-        }
-        if (slider) {
-          slider.addEventListener("input", updateMeter);
-          updateMeter();
         }
       })();
     </script>
