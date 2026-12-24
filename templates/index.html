@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Next Call</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 640px;
+        margin: 48px auto;
+        padding: 0 16px;
+        color: #1f2937;
+        background: #f9fafb;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin-bottom: 16px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 120px;
+        padding: 12px;
+        font: inherit;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        box-sizing: border-box;
+        resize: vertical;
+      }
+      button {
+        margin-top: 12px;
+        padding: 10px 20px;
+        font: inherit;
+        font-weight: 600;
+        color: #ffffff;
+        background: #111827;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #374151;
+      }
+      .box {
+        margin-top: 24px;
+        padding: 16px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        line-height: 1.5;
+      }
+      .reply {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+      }
+      .error {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Next Call</h1>
+
+    <form method="POST" action="/">
+      <textarea
+        name="user_text"
+        placeholder="Type a message to send to Sarvam 105B..."
+      >{{ user_text }}</textarea>
+      <button type="submit">Send</button>
+    </form>
+
+    {% if error %}
+      <div class="box error">{{ error }}</div>
+    {% endif %}
+
+    {% if reply %}
+      <div class="box reply">{{ reply }}</div>
+    {% endif %}
+  </body>
+</html>
