@@ -415,6 +415,42 @@
         margin-top: 0;
       }
 
+      .person-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+
+      .person-tab {
+        min-height: 34px;
+        padding: 5px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--tag-border);
+        background: var(--tag-bg);
+        color: var(--cream-ink);
+        font: inherit;
+        font-size: 0.86rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .person-tab:hover {
+        border-color: var(--cream-ink);
+      }
+
+      .person-tab.is-active {
+        background: var(--cream-ink);
+        border-color: var(--cream-ink);
+        color: var(--cream);
+      }
+
+      .person-tab:focus-visible {
+        outline: 2px solid var(--cream-ink);
+        outline-offset: 2px;
+      }
+
       .rem-tags {
         display: flex;
         flex-wrap: wrap;
@@ -607,6 +643,14 @@
               >Delete</button>
             </div>
           </div>
+
+          <div
+            class="person-tabs"
+            id="personTabs"
+            role="tablist"
+            aria-label="Saved people"
+            hidden
+          ></div>
 
           <div
             class="empty-state"
@@ -977,9 +1021,11 @@
           });
         }
 
-        // Save and show latest "Ask next time" reminder in localStorage
-        const STORAGE_KEY = "next_call_reminders";
+        // Save and show reminders separately per person in localStorage
+        const STORAGE_KEY = "next_call_people";
+        const LEGACY_STORAGE_KEY = "next_call_reminders";
         const reminderCard = document.getElementById("reminderCard");
+        const personTabs = document.getElementById("personTabs");
         const reminderEmpty = document.getElementById("reminderEmpty");
         const reminderContent = document.getElementById("reminderContent");
         const reminderText = document.getElementById("reminderText");
@@ -988,9 +1034,14 @@
         const ttsStatus = document.getElementById("ttsStatus");
         const deleteReminderBtn = document.getElementById("deleteReminderBtn");
 
+        let selectedPersonKey = "";
         let currentAudio = null;
         let cachedAudioText = "";
         let cachedAudioUrl = "";
+
+        function normalizePersonKey(name) {
+          return (name || "").trim().toLowerCase().replace(/\s+/g, " ");
+        }
 
         function setTtsStatus(message) {
           if (!ttsStatus) return;
@@ -1034,29 +1085,93 @@
           return text.slice(0, 2500);
         }
 
-        function loadReminders() {
-          try {
-            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-            return Array.isArray(parsed) ? parsed : [];
-          } catch (_err) {
-            return [];
-          }
+        function isEmptyDate(value) {
+          return /^(none|no dates?|n\/a|nil|—|-)\b/i.test(value.trim());
         }
 
-        function saveReminders(items) {
+        function extractPeople(raw) {
+          const names = [];
+          const seen = new Set();
+          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
+          let section = "";
+
+          (raw || "").split(/\r?\n/).forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) return;
+            const match = trimmed.match(sectionRe);
+            if (match) {
+              section = match[1].toLowerCase();
+              if (section === "people" && match[2].trim()) {
+                match[2].split(",").forEach((part) => {
+                  const clean = part.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
+                  const key = normalizePersonKey(clean);
+                  if (clean && !isEmptyDate(clean) && !seen.has(key)) {
+                    seen.add(key);
+                    names.push(clean);
+                  }
+                });
+              }
+              return;
+            }
+            if (section === "people") {
+              trimmed.split(",").forEach((part) => {
+                const clean = part.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
+                const key = normalizePersonKey(clean);
+                if (clean && !isEmptyDate(clean) && !seen.has(key)) {
+                  seen.add(key);
+                  names.push(clean);
+                }
+              });
+            }
+          });
+
+          return names.length ? names : ["Family"];
+        }
+
+        function loadPeople() {
           try {
-            if (items.length) {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                return parsed;
+              }
+            }
+            // Migrate the latest entry from the old array key once, if present.
+            const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "[]");
+            if (Array.isArray(legacy) && legacy.length) {
+              const last = legacy[legacy.length - 1];
+              if (last && last.reminder) {
+                const migrated = {};
+                extractPeople(last.reminder).forEach((name) => {
+                  migrated[normalizePersonKey(name)] = {
+                    name,
+                    note: last.note || "",
+                    reminder: last.reminder,
+                    savedAt: last.savedAt || new Date().toISOString(),
+                  };
+                });
+                savePeople(migrated);
+                return migrated;
+              }
+            }
+          } catch (_err) {
+            return {};
+          }
+          return {};
+        }
+
+        function savePeople(store) {
+          try {
+            const keys = Object.keys(store);
+            if (keys.length) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
             } else {
               localStorage.removeItem(STORAGE_KEY);
             }
           } catch (_err) {
             // Storage unavailable; keep showing the current reply on screen.
           }
-        }
-
-        function isEmptyDate(value) {
-          return /^(none|no dates?|n\/a|nil|—|-)\b/i.test(value.trim());
         }
 
         function renderStructuredReminder(raw) {
@@ -1156,6 +1271,32 @@
           }
         }
 
+        function renderTabs(store) {
+          if (!personTabs) return;
+          personTabs.textContent = "";
+          const keys = Object.keys(store);
+          if (!keys.length) {
+            personTabs.hidden = true;
+            return;
+          }
+          keys.forEach((key) => {
+            const entry = store[key];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = key === selectedPersonKey ? "person-tab is-active" : "person-tab";
+            btn.setAttribute("role", "tab");
+            btn.setAttribute("aria-selected", key === selectedPersonKey ? "true" : "false");
+            btn.textContent = entry.name || key;
+            btn.addEventListener("click", () => {
+              selectedPersonKey = key;
+              renderTabs(store);
+              showReminder(store[key]);
+            });
+            personTabs.appendChild(btn);
+          });
+          personTabs.hidden = false;
+        }
+
         function showReminder(item) {
           if (!reminderContent || !reminderEmpty || !reminderText || !reminderNote) {
             return;
@@ -1187,27 +1328,33 @@
 
         if (reminderCard) {
           const hasServerReply = reminderCard.dataset.hasServerReply === "true";
-          const items = loadReminders();
+          const store = loadPeople();
 
           if (hasServerReply) {
-            const newItem = {
-              note: textarea ? textarea.value.trim() : "",
-              reminder: reminderText ? reminderText.textContent.trim() : "",
-              savedAt: new Date().toISOString(),
-            };
-            const last = items[items.length - 1];
-            if (
-              newItem.reminder &&
-              (!last || last.note !== newItem.note || last.reminder !== newItem.reminder)
-            ) {
-              items.push(newItem);
-              saveReminders(items);
+            const note = textarea ? textarea.value.trim() : "";
+            const rawReminder = reminderText ? reminderText.textContent.trim() : "";
+            if (rawReminder) {
+              const people = extractPeople(rawReminder);
+              const savedAt = new Date().toISOString();
+              people.forEach((name) => {
+                const key = normalizePersonKey(name);
+                store[key] = { name, note, reminder: rawReminder, savedAt };
+              });
+              savePeople(store);
+              selectedPersonKey = normalizePersonKey(people[0]);
+              renderTabs(store);
+              showReminder(store[selectedPersonKey]);
             }
-            if (newItem.reminder) {
-              showReminder(newItem);
+          } else {
+            const keys = Object.keys(store);
+            if (keys.length) {
+              keys.sort((a, b) => (store[b].savedAt || "").localeCompare(store[a].savedAt || ""));
+              selectedPersonKey = keys[0];
+              renderTabs(store);
+              showReminder(store[selectedPersonKey]);
+            } else {
+              renderTabs(store);
             }
-          } else if (items.length) {
-            showReminder(items[items.length - 1]);
           }
         }
 
@@ -1284,12 +1431,15 @@
 
         if (deleteReminderBtn) {
           deleteReminderBtn.addEventListener("click", () => {
-            const items = loadReminders();
-            if (items.length) {
-              items.pop();
-              saveReminders(items);
+            const store = loadPeople();
+            if (selectedPersonKey && store[selectedPersonKey]) {
+              delete store[selectedPersonKey];
+              savePeople(store);
             }
-            showReminder(items.length ? items[items.length - 1] : null);
+            const keys = Object.keys(store);
+            selectedPersonKey = keys.length ? keys[0] : "";
+            renderTabs(store);
+            showReminder(selectedPersonKey ? store[selectedPersonKey] : null);
           });
         }
       })();
