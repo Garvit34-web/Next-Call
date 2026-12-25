@@ -1354,12 +1354,20 @@
         const exampleBtn = document.getElementById("exampleBtn");
         const sendBtn = document.getElementById("sendBtn");
         const lastNoteText = document.getElementById("lastNoteText");
-        const EXAMPLE_NOTE =
-          "Dadi ka check-up agle Friday ko hai aur Papa fasal ko lekar thode pareshan hain. Mummy ne bataya ki Rohan ka school science fair next week hai.";
+        const EXAMPLE_NOTES = [
+          "Dadi ka check-up agle Friday ko hai aur Papa fasal ko lekar thode pareshan hain. Mummy ne bataya ki Rohan ka school science fair next week hai.",
+          "Dadi ka check-up Monday ko hai, aur unhe thoda dar lag raha hai.",
+          "Papa ne kaha fasal ab theek hai, tension khatam.",
+          "Mummy ki tabiyat kharab thi, ab better hai. Riya ka result agle hafte aayega.",
+          "Nani ne kaha Holi pe zaroor aana.",
+          "Bas haal-chaal pucha, sab theek.",
+        ];
+        let nextExampleIndex = 0;
 
         if (exampleBtn && textarea) {
           exampleBtn.addEventListener("click", () => {
-            textarea.value = EXAMPLE_NOTE.slice(0, maxLen);
+            textarea.value = EXAMPLE_NOTES[nextExampleIndex].slice(0, maxLen);
+            nextExampleIndex = (nextExampleIndex + 1) % EXAMPLE_NOTES.length;
             updateCount();
             textarea.focus();
           });
