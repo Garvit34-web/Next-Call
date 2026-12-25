@@ -2,7 +2,7 @@
 
 Next Call helps you remember what to ask family on your next call. After a call, record or type a short note, and it pulls out who you talked about, any real dates mentioned, and a few short questions to ask next time.
 
-Live link: LIVE_LINK_HERE
+Live link: https://next-call-bn9m.onrender.com/
 
 > The free server goes to sleep when idle and takes about a minute to wake up on the first visit.
 
