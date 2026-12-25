@@ -1,3 +1,4 @@
+import base64
 import os
 import threading
 import time
@@ -6,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 # Load variables (like SARVAM_API_KEY) from the .env file into os.environ
 load_dotenv()
@@ -52,10 +53,17 @@ SARVAM_STT_MODEL = "saaras:v4"
 SARVAM_STT_LANGUAGE = "hi-IN"
 SARVAM_STT_MODE = "codemix"
 
+SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
+SARVAM_TTS_MODEL = "bulbul:v4-flash"
+SARVAM_TTS_LANGUAGE = "hi-IN"
+SARVAM_TTS_SPEAKER = "kavya_hi_conversational"
+
 MAX_MESSAGE_LENGTH = 3000
+MAX_TTS_LENGTH = 2500
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_CHAT_REQUESTS_PER_MINUTE = 10
 MAX_STT_REQUESTS_PER_MINUTE = 20
+MAX_TTS_REQUESTS_PER_MINUTE = 15
 WINDOW_SECONDS = 60
 
 AUDIO_EXTENSIONS = {
@@ -215,6 +223,81 @@ def transcribe_audio(audio_bytes: bytes, content_type: str) -> str:
         raise RuntimeError("I didn't catch any speech. Please try recording again.")
 
     return transcript
+
+
+def synthesize_speech(text: str) -> bytes:
+    """Send reminder questions to Sarvam Bulbul from the server and return WAV bytes."""
+    api_key = os.getenv("SARVAM_API_KEY")
+    if not api_key:
+        app.logger.error("SARVAM_API_KEY is missing.")
+        raise RuntimeError("The app isn't set up right now. Please try again later.")
+
+    headers = {
+        "api-subscription-key": api_key,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "text": text,
+        "language_code": SARVAM_TTS_LANGUAGE,
+        "model": SARVAM_TTS_MODEL,
+        "speaker": SARVAM_TTS_SPEAKER,
+    }
+
+    try:
+        response = requests.post(
+            SARVAM_TTS_URL,
+            headers=headers,
+            json=payload,
+            timeout=60,
+        )
+    except requests.RequestException as exc:
+        app.logger.error("Sarvam TTS request failed: %s", type(exc).__name__)
+        raise RuntimeError("Couldn't play audio right now. Your reminder is still here.") from exc
+
+    if not response.ok:
+        app.logger.error("Sarvam TTS returned status %s", response.status_code)
+        raise RuntimeError("Couldn't play audio right now. Your reminder is still here.")
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        app.logger.error("Sarvam TTS returned invalid JSON.")
+        raise RuntimeError("Couldn't play audio right now. Your reminder is still here.") from exc
+
+    audios = data.get("audios") or []
+    encoded = audios[0] if audios else ""
+    if not encoded:
+        app.logger.error("Sarvam TTS returned no audio.")
+        raise RuntimeError("Couldn't play audio right now. Your reminder is still here.")
+
+    try:
+        return base64.b64decode(encoded)
+    except ValueError as exc:
+        app.logger.error("Sarvam TTS returned invalid base64 audio.")
+        raise RuntimeError("Couldn't play audio right now. Your reminder is still here.") from exc
+
+
+@app.route("/speak", methods=["POST"])
+def speak():
+    body = request.get_json(silent=True) or {}
+    text = (body.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "No questions to read aloud yet."}), 400
+    if len(text) > MAX_TTS_LENGTH:
+        return jsonify({"error": f"Audio text must be under {MAX_TTS_LENGTH} characters."}), 400
+
+    if not is_allowed(get_client_ip(), bucket="tts", limit=MAX_TTS_REQUESTS_PER_MINUTE):
+        return (
+            jsonify({"error": "Too many audio requests right now. Please wait a minute and try again."}),
+            429,
+        )
+
+    try:
+        audio_bytes = synthesize_speech(text)
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 502
+
+    return Response(audio_bytes, mimetype="audio/wav")
 
 
 @app.errorhandler(413)

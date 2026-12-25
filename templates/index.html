@@ -353,6 +353,18 @@
         color: var(--cream-ink);
       }
 
+      .reminder-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .tts-status {
+        margin-top: 12px;
+        font-size: 0.84rem;
+        color: var(--cream-muted);
+      }
+
       .btn-delete {
         min-height: 36px;
         padding: 6px 14px;
@@ -580,12 +592,20 @@
         >
           <div class="reminder-head">
             <h2>Ask next time</h2>
-            <button
-              type="button"
-              class="btn-delete"
-              id="deleteReminderBtn"
-              {% if not reply %}hidden{% endif %}
-            >Delete</button>
+            <div class="reminder-actions">
+              <button
+                type="button"
+                class="btn-delete"
+                id="listenBtn"
+                {% if not reply %}hidden{% endif %}
+              >Listen</button>
+              <button
+                type="button"
+                class="btn-delete"
+                id="deleteReminderBtn"
+                {% if not reply %}hidden{% endif %}
+              >Delete</button>
+            </div>
           </div>
 
           <div
@@ -600,6 +620,7 @@
             {% if not reply %}hidden{% endif %}
           >
             <div id="reminderText" style="white-space: pre-wrap">{{ reply }}</div>
+            <div class="tts-status" id="ttsStatus" hidden></div>
             <div
               class="from-note"
               id="reminderNote"
@@ -963,7 +984,55 @@
         const reminderContent = document.getElementById("reminderContent");
         const reminderText = document.getElementById("reminderText");
         const reminderNote = document.getElementById("reminderNote");
+        const listenBtn = document.getElementById("listenBtn");
+        const ttsStatus = document.getElementById("ttsStatus");
         const deleteReminderBtn = document.getElementById("deleteReminderBtn");
+
+        let currentAudio = null;
+        let cachedAudioText = "";
+        let cachedAudioUrl = "";
+
+        function setTtsStatus(message) {
+          if (!ttsStatus) return;
+          if (!message) {
+            ttsStatus.hidden = true;
+            ttsStatus.textContent = "";
+            return;
+          }
+          ttsStatus.hidden = false;
+          ttsStatus.textContent = message;
+        }
+
+        function stopAudio() {
+          if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+            currentAudio = null;
+          }
+          if (listenBtn) {
+            listenBtn.disabled = false;
+            listenBtn.textContent = "Listen";
+          }
+        }
+
+        function clearCachedAudio() {
+          stopAudio();
+          if (cachedAudioUrl) {
+            URL.revokeObjectURL(cachedAudioUrl);
+            cachedAudioUrl = "";
+          }
+          cachedAudioText = "";
+          setTtsStatus("");
+        }
+
+        function getQuestionsToSpeak() {
+          if (!reminderText) return "";
+          const items = Array.from(reminderText.querySelectorAll(".rem-questions li"))
+            .map((li) => (li.textContent || "").trim())
+            .filter(Boolean);
+          const text = items.length ? items.join(" ") : (reminderText.textContent || "").trim();
+          return text.slice(0, 2500);
+        }
 
         function loadReminders() {
           try {
@@ -1091,9 +1160,11 @@
           if (!reminderContent || !reminderEmpty || !reminderText || !reminderNote) {
             return;
           }
+          clearCachedAudio();
           if (!item || !item.reminder) {
             reminderContent.hidden = true;
             reminderEmpty.hidden = false;
+            if (listenBtn) listenBtn.hidden = true;
             if (deleteReminderBtn) deleteReminderBtn.hidden = true;
             reminderText.textContent = "";
             reminderNote.textContent = "";
@@ -1110,6 +1181,7 @@
           }
           reminderEmpty.hidden = true;
           reminderContent.hidden = false;
+          if (listenBtn) listenBtn.hidden = false;
           if (deleteReminderBtn) deleteReminderBtn.hidden = false;
         }
 
@@ -1137,6 +1209,77 @@
           } else if (items.length) {
             showReminder(items[items.length - 1]);
           }
+        }
+
+        if (listenBtn) {
+          listenBtn.addEventListener("click", async () => {
+            if (currentAudio) {
+              stopAudio();
+              setTtsStatus("");
+              return;
+            }
+            const text = getQuestionsToSpeak();
+            if (!text) {
+              setTtsStatus("No questions to read aloud yet.");
+              return;
+            }
+
+            setTtsStatus("");
+            let audioUrl = cachedAudioUrl && cachedAudioText === text ? cachedAudioUrl : "";
+            if (!audioUrl) {
+              listenBtn.disabled = true;
+              listenBtn.textContent = "Loading...";
+              try {
+                const res = await fetch("/speak", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ text }),
+                });
+                if (!res.ok) {
+                  const data = await res.json().catch(() => ({}));
+                  stopAudio();
+                  setTtsStatus(
+                    data.error || "Couldn't play audio right now. Your reminder is still here."
+                  );
+                  return;
+                }
+                const blob = await res.blob();
+                if (!blob.size) {
+                  stopAudio();
+                  setTtsStatus("Couldn't play audio right now. Your reminder is still here.");
+                  return;
+                }
+                clearCachedAudio();
+                audioUrl = URL.createObjectURL(blob);
+                cachedAudioUrl = audioUrl;
+                cachedAudioText = text;
+              } catch (_err) {
+                stopAudio();
+                setTtsStatus("Couldn't play audio right now. Your reminder is still here.");
+                return;
+              }
+            }
+
+            const audio = new Audio(audioUrl);
+            currentAudio = audio;
+            listenBtn.disabled = false;
+            listenBtn.textContent = "Stop";
+            audio.addEventListener("ended", () => {
+              if (currentAudio === audio) stopAudio();
+            });
+            audio.addEventListener("error", () => {
+              if (currentAudio === audio) {
+                stopAudio();
+                setTtsStatus("Couldn't play audio right now. Your reminder is still here.");
+              }
+            });
+            try {
+              await audio.play();
+            } catch (_err) {
+              stopAudio();
+              setTtsStatus("Couldn't play audio right now. Your reminder is still here.");
+            }
+          });
         }
 
         if (deleteReminderBtn) {
