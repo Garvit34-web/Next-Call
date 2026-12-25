@@ -52,9 +52,10 @@ SARVAM_STT_MODEL = "saaras:v4"
 SARVAM_STT_LANGUAGE = "hi-IN"
 SARVAM_STT_MODE = "codemix"
 
-MAX_MESSAGE_LENGTH = 500
+MAX_MESSAGE_LENGTH = 3000
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
-MAX_REQUESTS_PER_MINUTE = 10
+MAX_CHAT_REQUESTS_PER_MINUTE = 10
+MAX_STT_REQUESTS_PER_MINUTE = 20
 WINDOW_SECONDS = 60
 
 AUDIO_EXTENSIONS = {
@@ -81,14 +82,15 @@ def get_client_ip() -> str:
     return request.remote_addr or "unknown"
 
 
-def is_allowed(client_ip: str) -> bool:
-    """Allow up to MAX_REQUESTS_PER_MINUTE requests per IP in the last 60 seconds."""
+def is_allowed(client_ip: str, bucket: str = "chat", limit: int = MAX_CHAT_REQUESTS_PER_MINUTE) -> bool:
+    """Allow up to limit requests per IP per bucket in the last 60 seconds."""
     now = time.monotonic()
+    key = (bucket, client_ip)
     with _rate_lock:
-        hits = _request_times[client_ip]
+        hits = _request_times[key]
         while hits and now - hits[0] >= WINDOW_SECONDS:
             hits.popleft()
-        if len(hits) >= MAX_REQUESTS_PER_MINUTE:
+        if len(hits) >= limit:
             return False
         hits.append(now)
         return True
@@ -218,7 +220,7 @@ def transcribe_audio(audio_bytes: bytes, content_type: str) -> str:
 @app.errorhandler(413)
 def too_large(_exc):
     if request.path == "/transcribe":
-        return jsonify({"error": "That recording is too large. Please keep it under 30 seconds."}), 413
+        return jsonify({"error": "That recording clip is too large. Please try again."}), 413
     return "Request is too large.", 413
 
 
@@ -236,9 +238,9 @@ def transcribe():
     if not audio_bytes:
         return jsonify({"error": "No audio was recorded. Please try again."}), 400
     if len(audio_bytes) > MAX_AUDIO_BYTES:
-        return jsonify({"error": "That recording is too large. Please keep it under 30 seconds."}), 413
+        return jsonify({"error": "That recording clip is too large. Please try again."}), 413
 
-    if not is_allowed(get_client_ip()):
+    if not is_allowed(get_client_ip(), bucket="stt", limit=MAX_STT_REQUESTS_PER_MINUTE):
         return (
             jsonify({"error": "You've sent a few requests in a row. Please wait a minute and try again."}),
             429,
@@ -267,7 +269,7 @@ def home():
         elif len(user_text) > MAX_MESSAGE_LENGTH:
             error = f"Please keep your message under {MAX_MESSAGE_LENGTH} characters."
             status = 400
-        elif not is_allowed(get_client_ip()):
+        elif not is_allowed(get_client_ip(), bucket="chat", limit=MAX_CHAT_REQUESTS_PER_MINUTE):
             error = "You've sent a few messages in a row. Please wait a minute and try again."
             status = 429
         else:

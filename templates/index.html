@@ -548,7 +548,7 @@
               </button>
             </div>
             <span class="mic-label" id="recordLabel">Tap to record</span>
-            <span class="mic-sub">Up to 30 seconds in Hindi or Hinglish</span>
+            <span class="mic-sub" id="recordTimer">Up to 2 minutes in Hindi or Hinglish</span>
           </div>
 
           <form method="POST" action="/" class="note-form" id="noteForm">
@@ -616,7 +616,7 @@
         const charCount = document.getElementById("charCount");
         const sendBtn = document.getElementById("sendBtn");
         const noteForm = document.getElementById("noteForm");
-        const maxLen = textarea ? Number(textarea.getAttribute("maxlength") || 500) : 500;
+        const maxLen = textarea ? Number(textarea.getAttribute("maxlength") || 3000) : 3000;
 
         function updateCount() {
           if (textarea && charCount) {
@@ -635,17 +635,37 @@
           });
         }
 
-        // Record short note (30s max) and send to /transcribe
+        // Record up to 2 minutes as separate 25-second clips and transcribe in order
         const recordBtn = document.getElementById("recordBtn");
         const recordLabel = document.getElementById("recordLabel");
+        const recordTimer = document.getElementById("recordTimer");
         const micWrap = document.getElementById("micWrap");
         const recStatus = document.getElementById("recStatus");
-        const MAX_RECORD_SECONDS = 30;
+        const MAX_RECORD_SECONDS = 120;
+        const CLIP_SECONDS = 25;
+        const DEFAULT_TIMER_TEXT = "Up to 2 minutes in Hindi or Hinglish";
+
         let recorder = null;
         let recStream = null;
-        let recChunks = [];
-        let recTimer = null;
-        let secondsLeft = MAX_RECORD_SECONDS;
+        let clipTimer = null;
+        let uiTimer = null;
+        let sessionStartedAt = 0;
+        let isRecordingSession = false;
+        let stopRequested = false;
+        let nextClipIndex = 0;
+        let clipQueue = [];
+        let clipResults = [];
+        let failedClips = [];
+        let lastError = "";
+        let isProcessingQueue = false;
+        let mimeType = "";
+
+        function formatTime(totalSeconds) {
+          const secs = Math.max(0, Math.min(MAX_RECORD_SECONDS, Math.floor(totalSeconds)));
+          const m = Math.floor(secs / 60);
+          const s = secs % 60;
+          return `${m}:${String(s).padStart(2, "0")}`;
+        }
 
         function setRecStatus(message, isError) {
           if (!recStatus) return;
@@ -667,7 +687,18 @@
           }
         }
 
-        function setRecordingVisual(active, label) {
+        function clearTimers() {
+          if (clipTimer) {
+            clearTimeout(clipTimer);
+            clipTimer = null;
+          }
+          if (uiTimer) {
+            clearInterval(uiTimer);
+            uiTimer = null;
+          }
+        }
+
+        function setRecordingVisual(active, label, subText) {
           if (recordBtn) {
             recordBtn.classList.toggle("is-recording", active);
             recordBtn.setAttribute("aria-label", active ? "Stop recording" : "Start recording");
@@ -678,17 +709,17 @@
           if (recordLabel) {
             recordLabel.textContent = label;
           }
+          if (recordTimer && typeof subText === "string") {
+            recordTimer.textContent = subText;
+          }
         }
 
         function resetRecordButton() {
-          if (recTimer) {
-            clearInterval(recTimer);
-            recTimer = null;
-          }
+          clearTimers();
           if (recordBtn) {
             recordBtn.disabled = false;
           }
-          setRecordingVisual(false, "Tap to record");
+          setRecordingVisual(false, "Tap to record", DEFAULT_TIMER_TEXT);
         }
 
         function pickMimeType() {
@@ -702,64 +733,197 @@
           return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
         }
 
-        async function uploadAudio(blob) {
-          if (!blob || !blob.size) {
+        async function transcribeClip(clip) {
+          const formData = new FormData();
+          const mime = (clip.blob.type || "audio/webm").split(";")[0];
+          const ext = mime === "audio/mp4" ? "m4a" : mime === "audio/ogg" ? "ogg" : "webm";
+          formData.append("audio", clip.blob, `recording-${clip.index + 1}.${ext}`);
+
+          const res = await fetch("/transcribe", { method: "POST", body: formData });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(
+              data.error || "Sorry, I couldn't turn that part into text right now."
+            );
+          }
+          const rawText = (data.transcript || "").trim();
+          if (!rawText) {
+            throw new Error("I didn't catch any speech in that part.");
+          }
+          return rawText;
+        }
+
+        function finalizeSession() {
+          const joined = clipResults.filter(Boolean).join(" ").trim();
+          const failedList = failedClips.slice().sort((a, b) => a - b);
+          const hadAnyClip = joined.length > 0 || failedList.length > 0;
+
+          if (!hadAnyClip) {
             setRecStatus("No audio was recorded. Please try again.", true);
             resetRecordButton();
             return;
           }
-          if (recordBtn) {
-            recordBtn.disabled = true;
-          }
-          setRecordingVisual(false, "Transcribing...");
-          setRecStatus("Turning your note into text...", false);
 
-          const formData = new FormData();
-          const mime = (blob.type || "audio/webm").split(";")[0];
-          const ext = mime === "audio/mp4" ? "m4a" : mime === "audio/ogg" ? "ogg" : "webm";
-          formData.append("audio", blob, `recording.${ext}`);
+          let wasTrimmed = false;
+          if (joined && textarea) {
+            const combined = textarea.value.trim()
+              ? `${textarea.value.trim()} ${joined}`
+              : joined;
+            wasTrimmed = combined.length > maxLen;
+            textarea.value = combined.slice(0, maxLen);
+            updateCount();
+            textarea.focus();
+          }
+
+          if (failedList.length && joined) {
+            const label = failedList.length === 1 ? `part ${failedList[0]}` : `parts ${failedList.join(", ")}`;
+            const trimNote = wasTrimmed ? ` Text trimmed to ${maxLen} characters.` : "";
+            setRecStatus(
+              `Couldn't transcribe ${label}. Kept the text from the other parts.${trimNote}`,
+              true
+            );
+          } else if (failedList.length && !joined) {
+            setRecStatus(
+              lastError || "Sorry, I couldn't turn that recording into text right now.",
+              true
+            );
+          } else if (wasTrimmed) {
+            setRecStatus(
+              `Added and trimmed to ${maxLen} characters. Edit it before sending.`,
+              false
+            );
+          } else {
+            setRecStatus("Check the text and edit anything before sending.", false);
+          }
+
+          resetRecordButton();
+        }
+
+        async function processQueue() {
+          if (isProcessingQueue) return;
+          isProcessingQueue = true;
 
           try {
-            const res = await fetch("/transcribe", { method: "POST", body: formData });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              setRecStatus(
-                data.error || "Sorry, I couldn't turn that recording into text right now.",
-                true
-              );
-              return;
+            while (clipQueue.length) {
+              const clip = clipQueue.shift();
+              if (!isRecordingSession) {
+                setRecStatus(
+                  `Transcribing part ${clip.index + 1}...`,
+                  false
+                );
+              }
+              try {
+                clipResults[clip.index] = await transcribeClip(clip);
+              } catch (err) {
+                failedClips.push(clip.index + 1);
+                lastError = err && err.message ? err.message : "Could not reach the server. Please try again.";
+              }
             }
-            const rawText = (data.transcript || "").trim();
-            if (!rawText) {
-              setRecStatus("I didn't catch any speech. Please try recording again.", true);
-              return;
-            }
-            if (textarea) {
-              const combined = textarea.value.trim()
-                ? `${textarea.value.trim()} ${rawText}`
-                : rawText;
-              const wasTrimmed = combined.length > maxLen;
-              textarea.value = combined.slice(0, maxLen);
-              updateCount();
-              textarea.focus();
-              setRecStatus(
-                wasTrimmed
-                  ? `Added and trimmed to ${maxLen} characters. Edit it before sending.`
-                  : "Check the text and edit anything before sending.",
-                false
-              );
-            }
-          } catch (_err) {
-            setRecStatus("Could not reach the server. Please try again.", true);
           } finally {
-            resetRecordButton();
+            isProcessingQueue = false;
+            if (!isRecordingSession && clipQueue.length === 0) {
+              finalizeSession();
+            }
+          }
+        }
+
+        function updateTimerUI() {
+          if (!isRecordingSession || stopRequested) return;
+          const elapsed = (Date.now() - sessionStartedAt) / 1000;
+          if (elapsed >= MAX_RECORD_SECONDS) {
+            finishSession();
+            return;
+          }
+          setRecordingVisual(true, "Stop", `${formatTime(elapsed)} / ${formatTime(MAX_RECORD_SECONDS)}`);
+        }
+
+        function startNextClip() {
+          if (!recStream || !isRecordingSession || stopRequested) return;
+          const thisClipIndex = nextClipIndex++;
+          const chunks = [];
+          let currentRecorder;
+
+          try {
+            currentRecorder = mimeType
+              ? new MediaRecorder(recStream, { mimeType })
+              : new MediaRecorder(recStream);
+          } catch (_err) {
+            stopRequested = true;
+            isRecordingSession = false;
+            clearTimers();
+            stopStream();
+            lastError = "Could not start recording on this browser.";
+            if (!isProcessingQueue && clipQueue.length === 0) finalizeSession();
+            return;
+          }
+
+          recorder = currentRecorder;
+          currentRecorder.addEventListener("dataavailable", (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          });
+          currentRecorder.addEventListener("stop", () => {
+            if (clipTimer) {
+              clearTimeout(clipTimer);
+              clipTimer = null;
+            }
+            const blobType = currentRecorder.mimeType || mimeType || "audio/webm";
+            const blob = new Blob(chunks, { type: blobType });
+            recorder = null;
+
+            if (blob.size > 0) {
+              clipQueue.push({ index: thisClipIndex, blob });
+            }
+
+            if (isRecordingSession && !stopRequested) {
+              startNextClip();
+            } else {
+              isRecordingSession = false;
+              clearTimers();
+              stopStream();
+              if (recordBtn) recordBtn.disabled = true;
+              setRecordingVisual(false, "Transcribing...", "Finishing your note...");
+            }
+
+            if (clipQueue.length > 0) {
+              processQueue();
+            } else if (!isRecordingSession && !isProcessingQueue) {
+              finalizeSession();
+            }
+          });
+
+          currentRecorder.start();
+
+          const elapsed = (Date.now() - sessionStartedAt) / 1000;
+          const remaining = Math.max(0.2, MAX_RECORD_SECONDS - elapsed);
+          const clipMs = Math.min(CLIP_SECONDS, remaining) * 1000;
+          clipTimer = setTimeout(() => {
+            if (recorder === currentRecorder && currentRecorder.state === "recording") {
+              currentRecorder.stop();
+            }
+          }, clipMs);
+        }
+
+        function finishSession() {
+          if (!isRecordingSession) return;
+          stopRequested = true;
+          clearTimers();
+          if (recordBtn) recordBtn.disabled = true;
+          setRecordingVisual(false, "Transcribing...", "Finishing your note...");
+          if (recorder && recorder.state === "recording") {
+            recorder.stop();
+          } else {
+            isRecordingSession = false;
+            stopStream();
+            if (!isProcessingQueue && clipQueue.length === 0) {
+              finalizeSession();
+            }
           }
         }
 
         if (recordBtn) {
           recordBtn.addEventListener("click", async () => {
-            if (recorder && recorder.state === "recording") {
-              recorder.stop();
+            if (isRecordingSession) {
+              finishSession();
               return;
             }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
@@ -775,46 +939,20 @@
               return;
             }
 
-            const mimeType = pickMimeType();
-            recChunks = [];
-            try {
-              recorder = mimeType
-                ? new MediaRecorder(recStream, { mimeType })
-                : new MediaRecorder(recStream);
-            } catch (_err) {
-              stopStream();
-              setRecStatus("Could not start recording on this browser.", true);
-              return;
-            }
+            mimeType = pickMimeType();
+            isRecordingSession = true;
+            stopRequested = false;
+            nextClipIndex = 0;
+            clipQueue = [];
+            clipResults = [];
+            failedClips = [];
+            lastError = "";
+            sessionStartedAt = Date.now();
 
-            recorder.addEventListener("dataavailable", (e) => {
-              if (e.data && e.data.size > 0) recChunks.push(e.data);
-            });
-            recorder.addEventListener("stop", () => {
-              if (recTimer) {
-                clearInterval(recTimer);
-                recTimer = null;
-              }
-              const blobType = (recorder && recorder.mimeType) || mimeType || "audio/webm";
-              const blob = new Blob(recChunks, { type: blobType });
-              recorder = null;
-              stopStream();
-              uploadAudio(blob);
-            });
-
-            secondsLeft = MAX_RECORD_SECONDS;
-            setRecordingVisual(true, `Stop (${secondsLeft}s)`);
-            setRecStatus("Recording... stops automatically at 30 seconds.", false);
-            recorder.start();
-
-            recTimer = setInterval(() => {
-              secondsLeft -= 1;
-              if (secondsLeft <= 0) {
-                if (recorder && recorder.state === "recording") recorder.stop();
-                return;
-              }
-              setRecordingVisual(true, `Stop (${secondsLeft}s)`);
-            }, 1000);
+            setRecordingVisual(true, "Stop", `0:00 / ${formatTime(MAX_RECORD_SECONDS)}`);
+            setRecStatus("Recording... saves in 25-second parts and stops at 2:00.", false);
+            startNextClip();
+            uiTimer = setInterval(updateTimerUI, 250);
           });
         }
 
