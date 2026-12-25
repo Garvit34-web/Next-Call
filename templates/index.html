@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Next Call</title>
+    <meta name="theme-color" content="#0e141b" />
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}" />
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}" />
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -356,7 +359,44 @@
       .reminder-actions {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 8px;
+      }
+
+      .btn-delete.is-active {
+        background: var(--cream-ink);
+        border-color: var(--cream-ink);
+        color: var(--cream);
+      }
+
+      .before-call-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .before-call-list li {
+        padding: 16px 0;
+        font-size: 1.35rem;
+        font-weight: 500;
+        line-height: 1.42;
+        color: var(--cream-ink);
+        border-bottom: 1px solid var(--cream-border);
+      }
+
+      .before-call-list li:first-child {
+        padding-top: 6px;
+      }
+
+      .before-call-list li:last-child {
+        border-bottom: none;
+        padding-bottom: 6px;
+      }
+
+      .before-call-empty {
+        padding: 18px 0;
+        font-size: 1.1rem;
+        color: var(--cream-muted);
       }
 
       .tts-status {
@@ -499,6 +539,77 @@
         padding-bottom: 4px;
       }
 
+      .threads-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .thread-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--tag-bg);
+        border: 1px solid var(--tag-border);
+      }
+
+      .thread-text {
+        font-size: 0.9rem;
+        line-height: 1.4;
+        color: var(--cream-ink);
+      }
+
+      .btn-done {
+        flex-shrink: 0;
+        min-height: 30px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        border: 1px solid #c6b89f;
+        background: var(--cream);
+        color: var(--cream-ink);
+        font: inherit;
+        font-size: 0.78rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .btn-done:hover {
+        background: var(--cream-ink);
+        border-color: var(--cream-ink);
+        color: var(--cream);
+      }
+
+      .btn-done:focus-visible {
+        outline: 2px solid var(--cream-ink);
+        outline-offset: 2px;
+      }
+
+      .done-history {
+        margin-top: 14px;
+        font-size: 0.84rem;
+        color: var(--cream-muted);
+      }
+
+      .done-history summary {
+        cursor: pointer;
+        font-weight: 500;
+        user-select: none;
+      }
+
+      .done-history ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+
+      .done-history li {
+        margin: 4px 0;
+        line-height: 1.4;
+      }
+
       .from-note {
         margin-top: 20px;
         padding-top: 12px;
@@ -600,6 +711,7 @@
           </div>
 
           <form method="POST" action="/" class="note-form" id="noteForm">
+            <input type="hidden" name="open_threads" id="openThreadsInput" value="[]" />
             <textarea
               id="userText"
               name="user_text"
@@ -629,6 +741,12 @@
           <div class="reminder-head">
             <h2>Ask next time</h2>
             <div class="reminder-actions">
+              <button
+                type="button"
+                class="btn-delete"
+                id="beforeCallBtn"
+                {% if not reply %}hidden{% endif %}
+              >Before you call</button>
               <button
                 type="button"
                 class="btn-delete"
@@ -664,6 +782,15 @@
             {% if not reply %}hidden{% endif %}
           >
             <div id="reminderText" style="white-space: pre-wrap">{{ reply }}</div>
+            <div id="threadsSection" hidden>
+              <div class="rem-label">Open threads</div>
+              <div class="threads-list" id="openThreadsList"></div>
+            </div>
+            <details class="done-history" id="doneHistory" hidden>
+              <summary id="doneHistorySummary">Done</summary>
+              <ul id="doneHistoryList"></ul>
+            </details>
+            <div id="beforeCallView" hidden></div>
             <div class="tts-status" id="ttsStatus" hidden></div>
             <div
               class="from-note"
@@ -681,6 +808,7 @@
         const charCount = document.getElementById("charCount");
         const sendBtn = document.getElementById("sendBtn");
         const noteForm = document.getElementById("noteForm");
+        const openThreadsInput = document.getElementById("openThreadsInput");
         const maxLen = textarea ? Number(textarea.getAttribute("maxlength") || 3000) : 3000;
 
         function updateCount() {
@@ -694,6 +822,20 @@
         }
         if (noteForm && sendBtn) {
           noteForm.addEventListener("submit", () => {
+            if (openThreadsInput) {
+              const payload = [];
+              const saved = loadPeople();
+              Object.keys(saved).forEach((key) => {
+                const entry = saved[key];
+                const personName = entry.name || key;
+                (entry.openThreads || []).forEach((topic) => {
+                  if (topic && payload.length < 50) {
+                    payload.push({ person: personName, topic });
+                  }
+                });
+              });
+              openThreadsInput.value = JSON.stringify(payload);
+            }
             if (textarea && textarea.value.trim()) {
               sendBtn.textContent = "Sending...";
             }
@@ -1029,12 +1171,22 @@
         const reminderEmpty = document.getElementById("reminderEmpty");
         const reminderContent = document.getElementById("reminderContent");
         const reminderText = document.getElementById("reminderText");
+        const threadsSection = document.getElementById("threadsSection");
+        const openThreadsList = document.getElementById("openThreadsList");
+        const doneHistory = document.getElementById("doneHistory");
+        const doneHistorySummary = document.getElementById("doneHistorySummary");
+        const doneHistoryList = document.getElementById("doneHistoryList");
         const reminderNote = document.getElementById("reminderNote");
+        const beforeCallBtn = document.getElementById("beforeCallBtn");
+        const beforeCallView = document.getElementById("beforeCallView");
         const listenBtn = document.getElementById("listenBtn");
         const ttsStatus = document.getElementById("ttsStatus");
         const deleteReminderBtn = document.getElementById("deleteReminderBtn");
 
         let selectedPersonKey = "";
+        let isBeforeCallMode = false;
+        let currentItem = null;
+        let currentStore = {};
         let currentAudio = null;
         let cachedAudioText = "";
         let cachedAudioUrl = "";
@@ -1077,6 +1229,12 @@
         }
 
         function getQuestionsToSpeak() {
+          if (isBeforeCallMode) {
+            const topics = currentItem && Array.isArray(currentItem.openThreads)
+              ? currentItem.openThreads.map((t) => t.trim()).filter(Boolean)
+              : [];
+            return topics.join(". ").slice(0, 2500);
+          }
           if (!reminderText) return "";
           const items = Array.from(reminderText.querySelectorAll(".rem-questions li"))
             .map((li) => (li.textContent || "").trim())
@@ -1089,10 +1247,9 @@
           return /^(none|no dates?|n\/a|nil|—|-)\b/i.test(value.trim());
         }
 
-        function extractPeople(raw) {
-          const names = [];
-          const seen = new Set();
-          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
+        function extractSections(raw) {
+          const out = { people: [], dates: [], questions: [], closed: [], open: [], other: [] };
+          const sectionRe = /^(People|Dates|Questions|Closed|Open)\s*:\s*(.*)$/i;
           let section = "";
 
           (raw || "").split(/\r?\n/).forEach((line) => {
@@ -1101,31 +1258,104 @@
             const match = trimmed.match(sectionRe);
             if (match) {
               section = match[1].toLowerCase();
-              if (section === "people" && match[2].trim()) {
-                match[2].split(",").forEach((part) => {
-                  const clean = part.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
-                  const key = normalizePersonKey(clean);
-                  if (clean && !isEmptyDate(clean) && !seen.has(key)) {
-                    seen.add(key);
-                    names.push(clean);
-                  }
-                });
-              }
+              const rest = match[2].trim();
+              if (!rest) return;
+              if (section === "dates" && isEmptyDate(rest)) return;
+              out[section].push(rest);
               return;
             }
-            if (section === "people") {
-              trimmed.split(",").forEach((part) => {
-                const clean = part.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
-                const key = normalizePersonKey(clean);
-                if (clean && !isEmptyDate(clean) && !seen.has(key)) {
-                  seen.add(key);
-                  names.push(clean);
+            const clean = trimmed.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
+            if (!clean) return;
+            if (section === "dates" && isEmptyDate(clean)) return;
+            if (section && out[section]) out[section].push(clean);
+            else out.other.push(clean);
+          });
+          return out;
+        }
+
+        function extractPeople(raw) {
+          const names = [];
+          const seen = new Set();
+          extractSections(raw).people.forEach((line) => {
+            line.split(",").forEach((part) => {
+              const clean = part.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
+              const key = normalizePersonKey(clean);
+              if (clean && !isEmptyDate(clean) && !seen.has(key)) {
+                seen.add(key);
+                names.push(clean);
+              }
+            });
+          });
+          return names.length ? names : ["Family"];
+        }
+
+        function ensureThreadLists(entry) {
+          if (!Array.isArray(entry.openThreads)) entry.openThreads = [];
+          if (!Array.isArray(entry.doneThreads)) entry.doneThreads = [];
+          return entry;
+        }
+
+        function applyThreadUpdates(store, targetPeople, rawReminder) {
+          const parsed = extractSections(rawReminder);
+          const nowIso = new Date().toISOString();
+          const newOpen = parsed.open.filter((t) => t && !isEmptyDate(t));
+          const closedLines = parsed.closed.filter((t) => t && !isEmptyDate(t));
+          const targetKeySet = new Set(targetPeople.map(normalizePersonKey));
+
+          // Close only threads explicitly listed in Closed: for a person actually in this note.
+          closedLines.forEach((line) => {
+            const colonIdx = line.indexOf(":");
+            const maybePerson = colonIdx > 0 ? normalizePersonKey(line.slice(0, colonIdx)) : "";
+            const topicText = (colonIdx > 0 ? line.slice(colonIdx + 1) : line).trim();
+            const topicKey = normalizePersonKey(topicText);
+            if (!topicKey) return;
+
+            const candidateKeys = maybePerson
+              ? targetKeySet.has(maybePerson) && store[maybePerson]
+                ? [maybePerson]
+                : []
+              : Array.from(targetKeySet);
+
+            candidateKeys.forEach((key) => {
+              const entry = store[key];
+              if (!entry) return;
+              ensureThreadLists(entry);
+              const idx = entry.openThreads.findIndex(
+                (t) => normalizePersonKey(t) === topicKey
+              );
+              if (idx !== -1) {
+                const [resolved] = entry.openThreads.splice(idx, 1);
+                if (!entry.doneThreads.some((d) => normalizePersonKey(d.text) === topicKey)) {
+                  entry.doneThreads.unshift({ text: resolved, doneAt: nowIso });
+                  entry.doneThreads = entry.doneThreads.slice(0, 20);
                 }
-              });
-            }
+              }
+            });
           });
 
-          return names.length ? names : ["Family"];
+          // Add new open topics ONLY to the matching person (or all targetPeople if unprefixed).
+          newOpen.forEach((rawTopic) => {
+            const colonIdx = rawTopic.indexOf(":");
+            const maybePerson = colonIdx > 0 ? normalizePersonKey(rawTopic.slice(0, colonIdx)) : "";
+            const hasMatchingPrefix = Boolean(maybePerson && store[maybePerson] && targetKeySet.has(maybePerson));
+            const topic = (hasMatchingPrefix ? rawTopic.slice(colonIdx + 1) : rawTopic).trim();
+            const topicKey = normalizePersonKey(topic);
+            if (!topicKey || isEmptyDate(topic)) return;
+
+            const keysToUpdate = hasMatchingPrefix ? [maybePerson] : Array.from(targetKeySet);
+            keysToUpdate.forEach((key) => {
+              const entry = store[key];
+              if (!entry) return;
+              ensureThreadLists(entry);
+              const alreadyOpen = entry.openThreads.some((t) => normalizePersonKey(t) === topicKey);
+              const justDone = entry.doneThreads.some(
+                (d) => normalizePersonKey(d.text) === topicKey && d.doneAt === nowIso
+              );
+              if (!alreadyOpen && !justDone && entry.openThreads.length < 20) {
+                entry.openThreads.push(topic);
+              }
+            });
+          });
         }
 
         function loadPeople() {
@@ -1179,34 +1409,11 @@
           reminderText.style.whiteSpace = "normal";
           reminderText.textContent = "";
 
-          const people = [];
-          const dates = [];
-          const questions = [];
-          const other = [];
-          const sectionRe = /^(People|Dates|Questions)\s*:\s*(.*)$/i;
-          let section = "";
-
-          (raw || "").split(/\r?\n/).forEach((line) => {
-            const trimmed = line.trim();
-            if (!trimmed) return;
-            const match = trimmed.match(sectionRe);
-            if (match) {
-              section = match[1].toLowerCase();
-              const rest = match[2].trim();
-              if (!rest) return;
-              if (section === "people") people.push(rest);
-              else if (section === "dates" && !isEmptyDate(rest)) dates.push(rest);
-              else if (section === "questions") questions.push(rest);
-              return;
-            }
-            const clean = trimmed.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
-            if (!clean) return;
-            if (section === "people") people.push(clean);
-            else if (section === "dates") {
-              if (!isEmptyDate(clean)) dates.push(clean);
-            } else if (section === "questions") questions.push(clean);
-            else other.push(clean);
-          });
+          const parsed = extractSections(raw);
+          const people = parsed.people;
+          const dates = parsed.dates;
+          const questions = parsed.questions;
+          const other = parsed.other;
 
           if (people.length) {
             const label = document.createElement("div");
@@ -1290,29 +1497,144 @@
             btn.addEventListener("click", () => {
               selectedPersonKey = key;
               renderTabs(store);
-              showReminder(store[key]);
+              showReminder(store[key], store);
             });
             personTabs.appendChild(btn);
           });
           personTabs.hidden = false;
         }
 
-        function showReminder(item) {
+        function renderThreads(entry, store) {
+          if (!threadsSection || !openThreadsList || !doneHistory || !doneHistorySummary || !doneHistoryList) {
+            return;
+          }
+          openThreadsList.textContent = "";
+          doneHistoryList.textContent = "";
+          if (!entry) {
+            threadsSection.hidden = true;
+            doneHistory.hidden = true;
+            return;
+          }
+          ensureThreadLists(entry);
+
+          if (entry.openThreads.length) {
+            entry.openThreads.forEach((topic, idx) => {
+              const row = document.createElement("div");
+              row.className = "thread-row";
+
+              const text = document.createElement("span");
+              text.className = "thread-text";
+              text.textContent = topic;
+
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn-done";
+              btn.textContent = "Done";
+              btn.addEventListener("click", () => {
+                const [resolved] = entry.openThreads.splice(idx, 1);
+                entry.doneThreads.unshift({ text: resolved, doneAt: new Date().toISOString() });
+                entry.doneThreads = entry.doneThreads.slice(0, 20);
+                savePeople(store);
+                renderThreads(entry, store);
+              });
+
+              row.appendChild(text);
+              row.appendChild(btn);
+              openThreadsList.appendChild(row);
+            });
+            threadsSection.hidden = false;
+          } else {
+            threadsSection.hidden = true;
+          }
+
+          if (entry.doneThreads.length) {
+            doneHistorySummary.textContent = `Done (${entry.doneThreads.length})`;
+            entry.doneThreads.forEach((d) => {
+              const li = document.createElement("li");
+              li.textContent = d.text;
+              doneHistoryList.appendChild(li);
+            });
+            doneHistory.hidden = false;
+          } else {
+            doneHistory.hidden = true;
+          }
+        }
+
+        function renderBeforeCall(entry) {
+          if (!beforeCallView) return;
+          beforeCallView.textContent = "";
+          if (!entry) {
+            beforeCallView.hidden = true;
+            return;
+          }
+          ensureThreadLists(entry);
+          if (entry.openThreads.length) {
+            const list = document.createElement("ul");
+            list.className = "before-call-list";
+            entry.openThreads.forEach((topic) => {
+              const li = document.createElement("li");
+              li.textContent = topic;
+              list.appendChild(li);
+            });
+            beforeCallView.appendChild(list);
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "before-call-empty";
+            empty.textContent = "No open topics right now.";
+            beforeCallView.appendChild(empty);
+          }
+        }
+
+        function applyViewMode(entry) {
+          if (beforeCallBtn) {
+            beforeCallBtn.classList.toggle("is-active", isBeforeCallMode);
+            beforeCallBtn.textContent = isBeforeCallMode ? "Show all" : "Before you call";
+          }
+          if (!entry) return;
+          ensureThreadLists(entry);
+          if (isBeforeCallMode) {
+            renderBeforeCall(entry);
+            if (beforeCallView) beforeCallView.hidden = false;
+            if (reminderText) reminderText.hidden = true;
+            if (threadsSection) threadsSection.hidden = true;
+            if (doneHistory) doneHistory.hidden = true;
+            if (reminderNote) reminderNote.hidden = true;
+          } else {
+            if (beforeCallView) beforeCallView.hidden = true;
+            if (reminderText) reminderText.hidden = false;
+            if (threadsSection) threadsSection.hidden = !entry.openThreads.length;
+            if (doneHistory) doneHistory.hidden = !entry.doneThreads.length;
+            if (reminderNote) reminderNote.hidden = !entry.note;
+          }
+        }
+
+        function showReminder(item, store) {
           if (!reminderContent || !reminderEmpty || !reminderText || !reminderNote) {
             return;
           }
           clearCachedAudio();
+          currentItem = item || null;
+          currentStore = store || {};
           if (!item || !item.reminder) {
+            isBeforeCallMode = false;
             reminderContent.hidden = true;
             reminderEmpty.hidden = false;
+            if (beforeCallBtn) {
+              beforeCallBtn.hidden = true;
+              beforeCallBtn.classList.remove("is-active");
+              beforeCallBtn.textContent = "Before you call";
+            }
+            if (beforeCallView) beforeCallView.hidden = true;
             if (listenBtn) listenBtn.hidden = true;
             if (deleteReminderBtn) deleteReminderBtn.hidden = true;
             reminderText.textContent = "";
             reminderNote.textContent = "";
             reminderNote.hidden = true;
+            renderThreads(null, store || {});
             return;
           }
           renderStructuredReminder(item.reminder);
+          renderThreads(item, store || {});
           if (item.note) {
             reminderNote.textContent = `From note: ${item.note}`;
             reminderNote.hidden = false;
@@ -1320,8 +1642,10 @@
             reminderNote.textContent = "";
             reminderNote.hidden = true;
           }
+          applyViewMode(item);
           reminderEmpty.hidden = true;
           reminderContent.hidden = false;
+          if (beforeCallBtn) beforeCallBtn.hidden = false;
           if (listenBtn) listenBtn.hidden = false;
           if (deleteReminderBtn) deleteReminderBtn.hidden = false;
         }
@@ -1338,12 +1662,21 @@
               const savedAt = new Date().toISOString();
               people.forEach((name) => {
                 const key = normalizePersonKey(name);
-                store[key] = { name, note, reminder: rawReminder, savedAt };
+                const prev = store[key] ? ensureThreadLists(store[key]) : { openThreads: [], doneThreads: [] };
+                store[key] = {
+                  name,
+                  note,
+                  reminder: rawReminder,
+                  openThreads: prev.openThreads,
+                  doneThreads: prev.doneThreads,
+                  savedAt,
+                };
               });
+              applyThreadUpdates(store, people, rawReminder);
               savePeople(store);
               selectedPersonKey = normalizePersonKey(people[0]);
               renderTabs(store);
-              showReminder(store[selectedPersonKey]);
+              showReminder(store[selectedPersonKey], store);
             }
           } else {
             const keys = Object.keys(store);
@@ -1351,11 +1684,20 @@
               keys.sort((a, b) => (store[b].savedAt || "").localeCompare(store[a].savedAt || ""));
               selectedPersonKey = keys[0];
               renderTabs(store);
-              showReminder(store[selectedPersonKey]);
+              showReminder(store[selectedPersonKey], store);
             } else {
               renderTabs(store);
             }
           }
+        }
+
+        if (beforeCallBtn) {
+          beforeCallBtn.addEventListener("click", () => {
+            if (!currentItem) return;
+            isBeforeCallMode = !isBeforeCallMode;
+            clearCachedAudio();
+            applyViewMode(currentItem);
+          });
         }
 
         if (listenBtn) {
@@ -1367,7 +1709,11 @@
             }
             const text = getQuestionsToSpeak();
             if (!text) {
-              setTtsStatus("No questions to read aloud yet.");
+              setTtsStatus(
+                isBeforeCallMode
+                  ? "No open topics to read aloud."
+                  : "No questions to read aloud yet."
+              );
               return;
             }
 
@@ -1439,8 +1785,12 @@
             const keys = Object.keys(store);
             selectedPersonKey = keys.length ? keys[0] : "";
             renderTabs(store);
-            showReminder(selectedPersonKey ? store[selectedPersonKey] : null);
+            showReminder(selectedPersonKey ? store[selectedPersonKey] : null, store);
           });
+        }
+
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
         }
       })();
     </script>

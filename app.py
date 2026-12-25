@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import threading
 import time
@@ -18,8 +19,46 @@ SARVAM_MODEL = "sarvam-105b"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def build_system_prompt() -> str:
+def parse_open_threads(raw: str) -> list[dict]:
+    """Safely parse open threads sent from localStorage."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    cleaned = []
+    for item in parsed[:50]:
+        if not isinstance(item, dict):
+            continue
+        person = str(item.get("person") or "").strip()[:60]
+        topic = str(item.get("topic") or "").strip()[:200]
+        if person and topic:
+            cleaned.append({"person": person, "topic": topic})
+    return cleaned
+
+
+def build_system_prompt(open_threads: list[dict] | None = None) -> str:
     today = datetime.now(IST).strftime("%A, %d %B %Y")
+    threads_block = ""
+    closed_rule = ""
+    if open_threads:
+        lines = "\n".join(f"- {t['person']}: {t['topic']}" for t in open_threads)
+        threads_block = (
+            "\n\nCurrently open threads from earlier notes:\n"
+            f"{lines}\n"
+            "(Use this list ONLY to spot topics that this new note clearly resolves or answers.)"
+        )
+        closed_rule = (
+            "Closed:\n"
+            "- <ONLY copy an exact 'Person: topic' line from the open threads list above when the NEW note "
+            "explicitly mentions that same person and topic AND clearly says it is done, finished, or answered. "
+            "If the new note does not mention that person or topic, do NOT close it. "
+            "NEVER close a topic by guessing. If none are clearly answered, OMIT 'Closed:' completely.>\n\n"
+        )
+
     return (
         f"Today is {today}.\n"
         "You help someone remember what to ask family on their next call. "
@@ -29,12 +68,18 @@ def build_system_prompt() -> str:
         "- <each person or relation mentioned in the note, one per line>\n\n"
         "Dates:\n"
         "- <actual calendar date, e.g. 26 Dec 2026 (Saturday): short event from the note>\n"
-        "(Convert ONLY real relative dates mentioned in the note, like 'today', 'tomorrow', "
+        "(Convert ONLY real relative dates written in the NEW note, like 'today', 'tomorrow', "
         "'next week', or 'Friday', into the real calendar date using today's date above. "
-        "NEVER invent or add a date that is not in the note. "
-        "If the note has NO real date at all, OMIT the 'Dates:' section completely — never write 'None'.)\n\n"
+        "NEVER invent or add a date that is not in the new note. "
+        "If the new note has NO real date at all, OMIT the 'Dates:' section completely — never write 'None'.)\n\n"
         "Questions:\n"
         "- <at most 3 short, natural questions for the next call, one per line>\n\n"
+        f"{closed_rule}"
+        "Open:\n"
+        "- <Person: short unresolved topic from the NEW note to follow up on later, one per line. "
+        "Always prefix each line with the exact person name from People: followed by ': '. "
+        "Do not include topics that are already resolved or answered in the note. "
+        "If the new note has no new unresolved topics, OMIT 'Open:' completely.>\n\n"
         "Rules:\n"
         "- Use only facts from the note. Never invent people, events, or dates.\n"
         "- Strictly ONE question per topic. If the note has 1 or 2 topics, write only 1 or 2 questions.\n"
@@ -45,7 +90,9 @@ def build_system_prompt() -> str:
         "ask gently how they are feeling or how things are going — do NOT ask for a date.\n"
         "- Use simple, everyday spoken language in the exact same script and style as the note "
         "(plain English for English, Roman Hinglish for Hinglish, everyday Hindi — not formal or textbook Hindi — for Devanagari). "
-        "Keep the labels 'People:', 'Dates:' (only when real dates exist), and 'Questions:' exactly as written."
+        "Keep the labels 'People:', 'Dates:' (only when real dates exist), 'Questions:', "
+        "'Closed:' (only when clearly answered), and 'Open:' (only for new unresolved topics) exactly as written."
+        f"{threads_block}"
     )
 
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
@@ -104,7 +151,7 @@ def is_allowed(client_ip: str, bucket: str = "chat", limit: int = MAX_CHAT_REQUE
         return True
 
 
-def ask_sarvam(user_text: str) -> str:
+def ask_sarvam(user_text: str, open_threads: list[dict] | None = None) -> str:
     """Send user text to Sarvam 105B from the server and return the reply."""
     api_key = os.getenv("SARVAM_API_KEY")
     if not api_key:
@@ -118,7 +165,7 @@ def ask_sarvam(user_text: str) -> str:
     payload = {
         "model": SARVAM_MODEL,
         "messages": [
-            {"role": "system", "content": build_system_prompt()},
+            {"role": "system", "content": build_system_prompt(open_threads)},
             {"role": "user", "content": user_text},
         ],
         "reasoning_effort": "none",
@@ -277,6 +324,11 @@ def synthesize_speech(text: str) -> bytes:
         raise RuntimeError("Couldn't play audio right now. Your reminder is still here.") from exc
 
 
+@app.route("/sw.js")
+def service_worker():
+    return app.send_static_file("sw.js")
+
+
 @app.route("/speak", methods=["POST"])
 def speak():
     body = request.get_json(silent=True) or {}
@@ -357,7 +409,8 @@ def home():
             status = 429
         else:
             try:
-                reply = ask_sarvam(user_text)
+                open_threads = parse_open_threads(request.form.get("open_threads") or "")
+                reply = ask_sarvam(user_text, open_threads)
             except RuntimeError as exc:
                 error = str(exc)
                 status = 502
