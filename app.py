@@ -74,6 +74,11 @@ def build_system_prompt(open_threads: list[dict] | None = None) -> str:
         "If the new note has NO real date at all, OMIT the 'Dates:' section completely — never write 'None'.)\n\n"
         "Questions:\n"
         "- <at most 3 short, natural questions for the next call, one per line>\n\n"
+        "Doctor:\n"
+        "- <ONLY when the note mentions a doctor visit, check-up, clinic, hospital, test, report, "
+        "medicine, or health detail: up to 3 short, general questions to ask the doctor based ONLY "
+        "on what is written in the note. NO medical advice, NO medicine suggestions, NO invented symptoms "
+        "or diagnoses. If the note does not mention any doctor/check-up/health detail, OMIT 'Doctor:' completely.>\n\n"
         f"{closed_rule}"
         "Open:\n"
         "- <Person: short unresolved topic from the NEW note to follow up on later, one per line. "
@@ -91,6 +96,7 @@ def build_system_prompt(open_threads: list[dict] | None = None) -> str:
         "- Use simple, everyday spoken language in the exact same script and style as the note "
         "(plain English for English, Roman Hinglish for Hinglish, everyday Hindi — not formal or textbook Hindi — for Devanagari). "
         "Keep the labels 'People:', 'Dates:' (only when real dates exist), 'Questions:', "
+        "'Doctor:' (only for doctor/check-up/health notes), "
         "'Closed:' (only when clearly answered), and 'Open:' (only for new unresolved topics) exactly as written."
         f"{threads_block}"
     )
@@ -111,6 +117,9 @@ MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_CHAT_REQUESTS_PER_MINUTE = 10
 MAX_STT_REQUESTS_PER_MINUTE = 20
 MAX_TTS_REQUESTS_PER_MINUTE = 15
+DAILY_CHAT_LIMIT = 150
+DAILY_STT_LIMIT = 150
+DAILY_TTS_LIMIT = 100
 WINDOW_SECONDS = 60
 
 AUDIO_EXTENSIONS = {
@@ -128,6 +137,8 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_AUDIO_BYTES + 256 * 1024
 
 _rate_lock = threading.Lock()
 _request_times = defaultdict(deque)
+_daily_day = ""
+_daily_counts = defaultdict(int)
 
 
 def get_client_ip() -> str:
@@ -148,6 +159,20 @@ def is_allowed(client_ip: str, bucket: str = "chat", limit: int = MAX_CHAT_REQUE
         if len(hits) >= limit:
             return False
         hits.append(now)
+        return True
+
+
+def is_under_daily_cap(bucket: str, limit: int) -> bool:
+    """Allow up to limit requests per day (IST) across all users for this bucket."""
+    global _daily_day
+    today = datetime.now(IST).date().isoformat()
+    with _rate_lock:
+        if _daily_day != today:
+            _daily_day = today
+            _daily_counts.clear()
+        if _daily_counts[bucket] >= limit:
+            return False
+        _daily_counts[bucket] += 1
         return True
 
 
@@ -344,6 +369,12 @@ def speak():
             429,
         )
 
+    if not is_under_daily_cap("tts", DAILY_TTS_LIMIT):
+        return (
+            jsonify({"error": "Next Call has hit today's limit for audio playback. Your reminder is still here — please try again tomorrow."}),
+            429,
+        )
+
     try:
         audio_bytes = synthesize_speech(text)
     except RuntimeError as exc:
@@ -381,6 +412,12 @@ def transcribe():
             429,
         )
 
+    if not is_under_daily_cap("stt", DAILY_STT_LIMIT):
+        return (
+            jsonify({"error": "Next Call has hit today's limit for voice notes. Please type your note or try again tomorrow."}),
+            429,
+        )
+
     try:
         transcript = transcribe_audio(audio_bytes, audio.mimetype)
     except RuntimeError as exc:
@@ -406,6 +443,9 @@ def home():
             status = 400
         elif not is_allowed(get_client_ip(), bucket="chat", limit=MAX_CHAT_REQUESTS_PER_MINUTE):
             error = "You've sent a few messages in a row. Please wait a minute and try again."
+            status = 429
+        elif not is_under_daily_cap("chat", DAILY_CHAT_LIMIT):
+            error = "Next Call has hit today's limit for reminders. Please try again tomorrow."
             status = 429
         else:
             try:

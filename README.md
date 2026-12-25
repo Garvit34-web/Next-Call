@@ -53,3 +53,7 @@ Live link: https://next-call-bn9m.onrender.com/
 - **Build command:** `pip install -r requirements.txt`
 - **Start command:** `gunicorn app:app`
 - **Environment variable:** `SARVAM_API_KEY`
+
+## What's next
+
+- **Care organizer:** a calmer way to keep track of ongoing family care notes, appointments, and follow-ups alongside each person's reminders.

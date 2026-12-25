@@ -970,6 +970,33 @@
         padding-bottom: 4px;
       }
 
+      .doctor-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 18px 0 6px;
+      }
+
+      .doctor-head .rem-label {
+        margin: 0;
+      }
+
+      .doctor-list {
+        margin: 0;
+        padding: 10px 14px 10px 30px;
+        border-radius: 12px;
+        background: var(--tag-bg);
+        border: 1px solid var(--tag-border);
+        font-size: 0.94rem;
+        line-height: 1.5;
+        color: var(--cream-ink);
+      }
+
+      .doctor-list li {
+        margin: 5px 0;
+      }
+
       .threads-list {
         display: flex;
         flex-direction: column;
@@ -1865,8 +1892,8 @@
         }
 
         function extractSections(raw) {
-          const out = { people: [], dates: [], questions: [], closed: [], open: [], other: [] };
-          const sectionRe = /^(People|Dates|Questions|Closed|Open)\s*:\s*(.*)$/i;
+          const out = { people: [], dates: [], questions: [], doctor: [], closed: [], open: [], other: [] };
+          const sectionRe = /^(People|Dates|Questions|Doctor|Closed|Open)\s*:\s*(.*)$/i;
           let section = "";
 
           (raw || "").split(/\r?\n/).forEach((line) => {
@@ -1877,13 +1904,13 @@
               section = match[1].toLowerCase();
               const rest = match[2].trim();
               if (!rest) return;
-              if (section === "dates" && isEmptyDate(rest)) return;
+              if ((section === "dates" || section === "doctor") && isEmptyDate(rest)) return;
               out[section].push(rest);
               return;
             }
             const clean = trimmed.replace(/^([-•*]|\d+[.)])\s*/, "").trim();
             if (!clean) return;
-            if (section === "dates" && isEmptyDate(clean)) return;
+            if ((section === "dates" || section === "doctor") && isEmptyDate(clean)) return;
             if (section && out[section]) out[section].push(clean);
             else out.other.push(clean);
           });
@@ -2030,6 +2057,7 @@
           const people = parsed.people;
           const dates = parsed.dates;
           const questions = parsed.questions;
+          const doctor = parsed.doctor.slice(0, 3);
           const other = parsed.other;
 
           if (people.length) {
@@ -2087,7 +2115,65 @@
             reminderText.appendChild(list);
           }
 
-          if (!people.length && !dates.length && !questions.length) {
+          if (doctor.length) {
+            const head = document.createElement("div");
+            head.className = "doctor-head";
+
+            const label = document.createElement("div");
+            label.className = "rem-label";
+            label.textContent = "Questions for the doctor";
+
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "btn-done";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", async () => {
+              const copyText = doctor.map((q, i) => `${i + 1}. ${q}`).join("\n");
+              let copied = false;
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                  await navigator.clipboard.writeText(copyText);
+                  copied = true;
+                } catch (_err) {
+                  copied = false;
+                }
+              }
+              if (!copied) {
+                const temp = document.createElement("textarea");
+                temp.value = copyText;
+                temp.setAttribute("readonly", "");
+                temp.style.position = "fixed";
+                temp.style.opacity = "0";
+                document.body.appendChild(temp);
+                temp.select();
+                try {
+                  copied = document.execCommand("copy");
+                } catch (_err) {
+                  copied = false;
+                }
+                document.body.removeChild(temp);
+              }
+              copyBtn.textContent = copied ? "Copied" : "Copy failed";
+              setTimeout(() => {
+                copyBtn.textContent = "Copy";
+              }, 1500);
+            });
+
+            head.appendChild(label);
+            head.appendChild(copyBtn);
+            reminderText.appendChild(head);
+
+            const docList = document.createElement("ol");
+            docList.className = "doctor-list";
+            doctor.forEach((q) => {
+              const li = document.createElement("li");
+              li.textContent = q;
+              docList.appendChild(li);
+            });
+            reminderText.appendChild(docList);
+          }
+
+          if (!people.length && !dates.length && !questions.length && !doctor.length) {
             const fallback = other.length ? other : [raw || ""];
             fallback.forEach((line) => {
               if (!line) return;
